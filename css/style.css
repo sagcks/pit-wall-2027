@@ -60,3 +60,32 @@ textarea{width:100%;min-height:120px;background:var(--bg);color:var(--ink);borde
 .radio{max-height:220px;overflow:auto;font-size:14px}.radio p{margin:0;padding:4px 0;border-bottom:1px solid var(--line)}.radio .m{color:#fff;font-weight:600}.radio p:not(.m){color:var(--dim)}
 .radio .k-sc{color:var(--warn)!important}.radio .k-dnf{color:#ff6b6b!important}.radio .k-wx{color:#7fc4ff!important}
 .spd button.on{background:#fff;color:#000}
+
+/* 0.3: maps, practice, tyre data, battles, garage, juniors */
+button.sm{min-height:34px;padding:4px 10px;font-size:14px;white-space:nowrap}
+.tmap{width:100%;max-width:320px;height:auto;display:block}.tmap.sm{max-width:200px}.tmap.xs{width:70px;max-width:70px}
+.nexttop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:12px;align-items:center}
+@media(max-width:600px){.nexttop{grid-template-columns:1fr}}
+.wkhead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.alert{background:#3a2a12;border:1px solid #8a6a2a;border-radius:8px;padding:8px 12px;margin:12px 0;font-size:14px}.alert p{margin:2px 0}
+.planrow{padding:10px 0;border-top:1px solid var(--line)}.planrow:first-of-type{border-top:0}.planrow .opt{margin-top:6px}
+.gridlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:10px 0;font-size:14px}.gridlist span:nth-child(even){margin-top:14px}.gridlist .mine{font-weight:900;color:#fff}.gridlist em{color:#ff8a8a;font-style:normal;font-size:12px}
+.askcard{background:#2b2410;border:2px solid var(--warn);border-radius:12px;padding:14px;margin-bottom:12px}
+.askopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin-top:10px}
+.askopts button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;background:var(--bg2);border:1px solid var(--line)}
+.askopts button span{font-size:13px;font-weight:400;color:var(--dim)}.askopts .odds{color:#fff;font-weight:700}
+.tyre{background:var(--bg);border-radius:8px;padding:10px;margin-top:8px}.tyrehead{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.temp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.tbar{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#2f8bff,#3a3a4c 30%,#3a3a4c 70%,#ff5a3a)}
+.tbar .win{position:absolute;top:0;bottom:0;background:#3ddc8455;border:1px solid #3ddc84;border-radius:4px}.tbar .cur{position:absolute;top:-4px;width:4px;height:18px;background:#fff;border-radius:2px;transform:translateX(-2px)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.chips span{border:1px solid;border-radius:20px;padding:0 8px;font-size:12px;font-weight:700}
+.spark{width:100%;height:34px;display:block}
+.ctlrow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:6px;align-items:center;margin-top:6px}
+.ctlrow .opt button{display:inline-flex;gap:4px;align-items:center}
+.proj{margin:8px 0 0;color:#d6d6e0}
+.om{background:#4fb3ff;color:#000;border-radius:3px;font-size:10px;font-weight:900;padding:0 3px}
+.capbar{display:flex;height:14px;border-radius:7px;background:var(--bg3);overflow:hidden;margin:8px 0}.capbar i{display:block;height:100%}
+.projrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+.hq2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hq2 ol{margin:0;padding-left:20px}
+.chk{display:block;margin:8px 0}
+details summary{cursor:pointer;margin-top:8px}

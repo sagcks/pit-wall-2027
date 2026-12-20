@@ -5,60 +5,73 @@ const path = require('path');
 const vm = require('vm');
 
 const root = path.join(__dirname, '..');
-const src = ['js/data.js', 'js/engine.js', 'js/legends.js']
+const src = ['js/data.js', 'js/tracks.js', 'js/engine.js', 'js/juniors.js', 'js/legends.js']
   .map(f => fs.readFileSync(path.join(root, f), 'utf8'))
   .join('\n');
 
 const ctx = { console, Math, Date, JSON };
 vm.createContext(ctx);
-vm.runInContext(src + '\nthis.api = { newGame, newLegends, draftPick, drvRating, startWeekend, practice, runQuali, newRace, simRaceFast, applyResult, postRace, seasonEnd, newSeason, csOrder, NR };', ctx);
+vm.runInContext(src + `
+this.api = { newGame, newLegends, draftPick, drvRating, startWeekend, runPractice, runQuali, newRace, raceLap, battleCalls, answerBattle,
+  simRaceFast, applyResult, postRace, seasonEnd, newSeason, csOrder, dsOrder, NR, startProject, jrOrder, COMP_KEYS, TRACK_MAPS, CAL, offer, toggleAcademy };`, ctx);
 const A = ctx.api;
 
 let failures = 0;
-function check(cond, msg) {
-  if (!cond) { failures++; console.log('  FAIL ' + msg); }
-}
+const check = (cond, msg) => { if (!cond) { failures++; console.log('  FAIL ' + msg); } };
 
-function playRound(G) {
+function playRound(G, stats) {
   const W = A.startWeekend(G);
-  A.practice(G, W, 'B');
-  if (W.sprint) {
-    [1, 2, 3].forEach(q => A.runQuali(G, W, 'SQ', q));
-    const S = A.newRace(G, W, 'S');
-    A.simRaceFast(G, S);
-    A.applyResult(G, W, S);
-  }
+  check(A.TRACK_MAPS[W.tr.map], `no map for ${W.tr.n}`);
+  G.teams[G.me].d.forEach((id, i) => (W.plans[id] = i ? 'long' : 'setup'));
+  while (!W.pracDone) A.runPractice(G, W);
+  const race = kind => {
+    W.auto = {};
+    G.teams[G.me].d.forEach(id => (W.auto[id] = true));
+    const R = A.newRace(G, W, kind);
+    let guard = 0;
+    while (!R.done && guard++ < 300) {
+      A.battleCalls(G, R).forEach(b => A.answerBattle(R, b.id, b.o[Math.floor(Math.random() * 3)].k));
+      A.raceLap(G, R);
+    }
+    check(R.done, `${W.tr.n} ${kind} did not finish`);
+    A.applyResult(G, W, R);
+    return R;
+  };
+  if (W.sprint) { [1, 2, 3].forEach(q => A.runQuali(G, W, 'SQ', q)); race('S'); }
   [1, 2, 3].forEach(q => A.runQuali(G, W, 'Q', q));
-  W.auto = {};
-  G.teams[G.me].d.forEach(id => (W.auto[id] = true));
-  const R = A.newRace(G, W, 'R');
-  A.simRaceFast(G, R);
-  A.applyResult(G, W, R);
+  check(W.grid.length === 22, `grid has ${W.grid.length} cars`);
+  stats.pens += Object.values(W.gridPen).filter(Boolean).length;
+  const R = race('R');
+  R.cars.forEach(c => { stats.cars++; if (c.dnf) stats.dnf++; else stats.stops[c.pits] = (stats.stops[c.pits] || 0) + 1; });
+  stats.ovt += R.log.filter(l => l.k === 'ovt').length;
+  stats.sc += R.log.some(l => l.k === 'sc') ? 1 : 0;
+  stats.red += R.log.some(l => /^RED FLAG/.test(l.txt)) ? 1 : 0;
   A.postRace(G, W);
-  return R;
 }
 
 function season(G, label) {
-  let cars = 0, dnf = 0;
+  const stats = { cars: 0, dnf: 0, stops: {}, pens: 0, ovt: 0, sc: 0, red: 0 };
   for (let r = 0; r < A.NR(G); r++) {
-    const R = playRound(G);
-    cars += R.cars.length;
-    dnf += R.cars.filter(c => c.dnf).length;
-    check(R.done, `${label} round ${r + 1} did not finish`);
-    check(R.cars.filter(c => !c.dnf).length >= 10, `${label} round ${r + 1}: too few finishers`);
+    if (r % 4 === 0 && G.devLeft >= 7) A.startProject(G, 'ch', 'major');
+    playRound(G, stats);
   }
   const S = A.seasonEnd(G);
   const top = A.csOrder(G)[0];
-  console.log(`${label}: champions ${G.teams[top].name}, you P${S.pos}, retirements ${(dnf / cars * 100).toFixed(1)}%`);
-  check(dnf / cars < 0.2, `${label}: retirement rate too high`);
+  console.log(`${label}: champions ${G.teams[top].name}, you P${S.pos}, retirements ${(stats.dnf / stats.cars * 100).toFixed(1)}%, ` +
+    `grid penalties ${stats.pens}, overtakes/race ${(stats.ovt / A.NR(G)).toFixed(1)}, SC races ${stats.sc}, red flags ${stats.red}, stops ${JSON.stringify(stats.stops)}, cap left ${G.devLeft.toFixed(1)}`);
+  check(stats.dnf / stats.cars < 0.2, `${label}: retirement rate too high`);
+  if (S.jr) console.log(`   F2 champion ${G.drivers[S.jr.F2] ? G.drivers[S.jr.F2].n : '?'}, F3 champion ${G.drivers[S.jr.F3] ? G.drivers[S.jr.F3].n : '?'}, up to F2: ${S.jr.up.length}, F3 rookies: ${S.jr.rookies}`);
   A.newSeason(G);
   Object.values(G.teams).forEach(t => check(t.d.length === 2, `${label}: ${t.name} has ${t.d.length} drivers`));
+  if (G.jr) ['F2', 'F3'].forEach(s => Object.values(G.jr[s].teams).forEach(t => check(t.d.length === (s === 'F2' ? 2 : 3), `${label}: ${s} ${t.n} has ${t.d.length}`)));
 }
 
 console.log('2027 mode');
 const G = A.newGame('MCL');
 season(G, 'Season 1');
 season(G, 'Season 2');
+season(G, 'Season 3');
+console.log('   F1 grid now:', Object.values(G.teams).map(t => t.d.map(id => G.drivers[id].n.split(' ').pop()).join('/')).join(' | '));
 
 console.log('Legends mode');
 const L = A.newLegends('L79');

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.3.0 - 2026-12-20
+
+Big realism pass. Old saves don't carry over.
+
+### Added
+- Real circuit layouts on the race map, paddock and calendar (from bacinger/f1-circuits)
+- Practice sessions with a run plan per car, timesheets and long-run pace estimates
+- Tyre sets with real 2026 allocations, compounds per track (C1-C5), Q3 bonus set, sprint quali on mediums
+- Tyre data panel: life left, laps to the cliff, surface temperature window, deg rate, graining, blistering, flat spots, stint trace
+- Battery and energy modes, overtake mode within a second
+- Battle calls: attack and defend options with pass, contact and penalty odds
+- Pit projection, double stacking, penalties served at the stop, unsafe release, pit lane speeding, track limits warnings, red flags
+- Power unit and gearbox allocations with wear, failures and grid penalties
+- Crash damage billed against the cost cap, with fines or points deductions for breaches
+- Wind tunnel hours (ATR), next-year car projects and a development focus slider
+- Upgrade validation in practice
+- F2 and F3 with the real 2026 drivers, promotions and new rookie generations every year
+- Driver academy and rookie FP1 outings
+- Strategy quality per team for the AI
+
+### Changed
+- Race speed: 1x is now about 3 seconds a lap, with 0.5x, 2x and 4x
+- Legends calendar swapped a few circuits for ones with accurate maps (Silverstone, Barcelona, Sepang, Albert Park, modern Spa and Hockenheim, Buenos Aires)
+- Junior drivers from the old free-agent list now race in F2
+
+
 ## 0.2.0 - 2026-12-18
 
 ### Added
