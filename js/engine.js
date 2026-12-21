@@ -8,7 +8,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 const PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], SPTS = [8, 7, 6, 5, 4, 3, 2, 1];
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 // win = optimal surface temperature window (C)
 const TYRES = {
@@ -31,9 +31,9 @@ const COMP = {
 };
 const COMP_KEYS = Object.keys(COMP);
 const SIZES = {
-  minor: { n: 'Minor update', cost: 3, races: 2, mu: .9, sd: .4, wt: 40 },
-  major: { n: 'Major package', cost: 7, races: 4, mu: 2.3, sd: 1, wt: 90 },
-  radical: { n: 'Radical concept', cost: 12, races: 6, mu: 4.5, sd: 2.6, wt: 140 }
+  minor: { n: 'Minor update', cost: 2.5, races: 3, mu: .35, sd: .3, wt: 35 },
+  major: { n: 'Major package', cost: 6, races: 5, mu: .9, sd: .7, wt: 80 },
+  radical: { n: 'Radical concept', cost: 10, races: 7, mu: 1.7, sd: 1.6, wt: 130 }
 };
 const AREAS = { aero: 'Aerodynamics', ch: 'Chassis and tyre wear', pu: 'Power unit', rel: 'Reliability' };
 const FACS = { tun: 'Wind tunnel', sim: 'Simulator', fac: 'Factory', pit: 'Pit crew' };
@@ -66,6 +66,7 @@ function newGame(me) {
   initJuniors(G);
   Object.values(G.drivers).forEach(d => { if (d.team) G.comp[d.id] = newComp(); });
   G.tunnel = Math.round(TUNNEL_BASE * atr(G, me));
+  initWorld(G); G.devLeft = G.teams[me].budget;
   G.obj = makeObjective(G);
   news(G, `You take charge of ${G.teams[me].name} for the ${YL(G, G.year)} season. Board target: P${G.teams[me].exp} or better in the constructors' championship.`);
   return G;
@@ -82,7 +83,7 @@ function carOvr(G, tid, tr) {
   const t = G.teams[tid]; const pw = tr ? tr.pw : .5; const pu = G.pu[t.pu].r;
   return t.aero * (.55 - .25 * pw) + pu * (.15 + .3 * pw) + t.ch * (.3 - .05 * pw);
 }
-function carDelta(G, tid, tr) { return (95 - carOvr(G, tid, tr)) * .09; }
+function carDelta(G, tid, tr) { return (95 - carOvr(G, tid, tr)) * .12; }
 function carRank(G) { return Object.keys(G.teams).sort((a, b) => carOvr(G, b) - carOvr(G, a)); }
 function csOrder(G) { return Object.keys(G.teams).sort((a, b) => G.cs[b] - G.cs[a] || G.cw[b] - G.cw[a] || carOvr(G, b) - carOvr(G, a)); }
 function dsOrder(G) { return Object.keys(G.ds).filter(id => G.drivers[id] && (G.ds[id] > 0 || G.drivers[id].team)).sort((a, b) => G.ds[b] - G.ds[a] || G.dw[b] - G.dw[a]); }
@@ -206,7 +207,7 @@ function runPractice(G, W) {
     if (mine && sess === 'FP1' && W.rookie[id]) { driver = W.rookie[id]; plan = 'rookie'; }
     const P = SESS_PLANS[plan] || { q: .06, r: .06, k: .04, ty: ['M'] };
     const d = G.drivers[driver];
-    let eff = (.75 + t.sim * .06 + (d.rc + d.cons - 160) / 200) * (wet ? .45 : 1) * (W.unproven && mine ? .8 : 1);
+    let eff = (.75 + t.sim * .06 + (d.rc + d.cons - 160) / 200 + (skill(G, t.id, 'ENG') - 78) / 200) * (wet ? .45 : 1) * (W.unproven && mine ? .8 : 1);
     if (mine) { const same = Object.values(myPlans).filter(x => x === plan).length; if (same) eff *= .6; myPlans[id] = plan; }
     let note = '';
     // practice crash
@@ -243,8 +244,8 @@ function crashBill(G, W, id, cost, why) {
 function qRun(G, W, id, risk, wet, evo, fresh) {
   const d = G.drivers[id], tr = W.tr, rk = RISK[risk || 'N'];
   const sc = tr.b / 90;
-  let t = -1.5 - evo + carDelta(G, d.team, tr) + puLoss(G, id) + (95 - d.pace) * .04 - (W.setupQ[id] - .5) * .35 + (65 - d.mor) * .002 + rk.off + (fresh ? 0 : .35);
-  t += wet * (9 + (88 - d.wet) * .05);
+  let t = -1.5 - evo + carDelta(G, d.team, tr) + puLoss(G, id) + (95 - d.pace) * .026 - (W.setupQ[id] - .5) * .35 + (65 - d.mor) * .0015 + rk.off + (fresh ? 0 : .35);
+  t += wet * (9 + (88 - d.wet) * .035);
   t += gauss() * (.08 + (100 - d.cons) * .004 + wet * .15);
   t = tr.b + t * sc; let note = '';
   if (Math.random() < rk.err * (1 + wet * 1.5) * (tr.st ? 1.4 : 1)) {
@@ -333,7 +334,7 @@ function dryChoice(G, R, c, rem) {
   const sets = G.wk.sets[c.id]; if (!bestSet(sets, ch)) ch = ['M', 'H', 'S'].find(x => bestSet(sets, x) && (R.kind !== 'R' || R.everWet || Object.keys(c.used).filter(k => !isWetTy(k)).some(u => u !== x))) || ch;
   return ch;
 }
-function stratOf(G, c) { return (G.teams[c.tm].strat || 75) / 100; }
+function stratOf(G, c) { return skill(G, c.tm, 'STRAT') / 100; }
 function aiPit(G, R, c) {
   const rem = R.laps - R.lap + 1; const w = R.wet; const st = stratOf(G, c);
   if (c.punct || c.dmg >= 2) return isWetTy(c.ty) ? c.ty : dryChoice(G, R, c, rem);
@@ -354,8 +355,8 @@ function aiPit(G, R, c) {
 // deterministic pace (no noise): used for lap times and for the odds shown to the player
 function paceOf(G, R, c) {
   const d = G.drivers[c.id], tr = R.tr, w = R.wet; const T = TYRES[c.ty];
-  let t = carDelta(G, c.tm, tr) + puLoss(G, c.id) - ((R.setup[c.id] || .5) - .5) * .15 + (95 - d.pace) * .035 + (65 - d.mor) * .002;
-  t += w * 9 + w * (88 - d.wet) * .03;
+  let t = carDelta(G, c.tm, tr) + puLoss(G, c.id) - ((R.setup[c.id] || .5) - .5) * .15 + (95 - d.pace) * .022 + (65 - d.mor) * .0015;
+  t += w * 9 + w * (88 - d.wet) * .02;
   if (!isWetTy(c.ty)) { t += T.off; if (w > .2) t += (w - .2) * 22; }
   else if (c.ty === 'I') { if (w < .25) t += (.25 - w) * 14 + 1.2; if (w > .75) t += (w - .75) * 14; }
   else { if (w < .6) t += (.6 - w) * 10 + .5; }
@@ -378,7 +379,7 @@ function lapTime(G, R, c, L) {
   if (c.punct) t += 25;
   return tr.b + t * (tr.b / 90);
 }
-function stopTime(G, tid) { const p = G.teams[tid].pit; let s = 2.4 + (5 - p) * .15 + Math.abs(gauss()) * .3; let slow = false; if (Math.random() < .085 - p * .012) { s += R_(3, 9); slow = true; } return { s, slow }; }
+function stopTime(G, tid) { const p = G.teams[tid].pit; const sp = skill(G, tid, 'SPORT'); let s = 2.4 + (5 - p) * .15 + (85 - sp) * .012 + Math.abs(gauss()) * .3; let slow = false; if (Math.random() < (.085 - p * .012) * (1 + (80 - sp) / 50)) { s += R_(3, 9); slow = true; } return { s, slow }; }
 function log(R, txt, k, mine) { R.log.unshift({ l: R.lap, txt, k: k || '', m: !!mine }); if (R.log.length > 250) R.log.length = 250; }
 const DN = (G, id) => surname(G.drivers[id].n);
 
@@ -387,7 +388,7 @@ const DN = (G, id) => surname(G.drivers[id].n);
 function passOdds(G, R, a, b, att, def) {
   const tr = R.tr; const da = G.drivers[a.id], db = G.drivers[b.id];
   const delta = (paceOf(G, R, a) - paceOf(G, R, b)) + (b.om ? .22 : 0) + (b.em === 'K' ? .1 : 0) - (a.em === 'K' ? .1 : 0);
-  let p = tr.ov * (.25 + .6 * clamp((delta + .25) / 1, 0, 1)) * clamp(1 + (db.rc - da.rc) / 60, .4, 1.6);
+  let p = tr.ov * (.25 + .6 * clamp((delta + .25) / 1, 0, 1)) * clamp(1 + (db.rc - da.rc) / 90, .6, 1.4);
   if (R.wet > .3) p *= 1.1;
   p *= { lunge: 1.75, clean: 1.15, hold: 0 }[att] ?? 1;
   p *= { hard: .55, normal: 1, yield: 0 }[def] ?? 1;
@@ -674,6 +675,8 @@ function postRace(G, W) {
   const spon = +((0.3 + T.rep * .025) * (G.legends ? 1.6 : 1)).toFixed(1); T.cash += spon; sum.money.push(['Sponsor income', spon]);
   const sal = +(myDrivers(G).reduce((s, id) => s + G.drivers[id].sal, 0) / NR(G)).toFixed(1); T.cash -= sal; sum.money.push(['Driver salaries', -sal]);
   T.cash -= 1.2; sum.money.push(['Operations and travel', -1.2]);
+  const stf = +(Object.values(G.staff).filter(x => x.team === me).reduce((a, x) => a + x.sal, 0) / NR(G)).toFixed(2); if (stf) { T.cash -= stf; sum.money.push(['Senior staff salaries', -stf]); }
+  if (T.puFee) { const f = +(T.puFee / NR(G)).toFixed(2); T.cash -= f; sum.money.push([`${G.pu[T.pu].n} power unit lease`, -f]); }
   if (G.academy.length) { const a = +(G.academy.length * .3 / NR(G)).toFixed(2); T.cash -= a; sum.money.push(['Driver academy', -a]); }
   if (W.crashCost) sum.money.push(['Crash damage (also counts against the cost cap)', -+W.crashCost.toFixed(1)]);
   if (G.obj) { const ok = checkObj(G, G.obj, W); sum.obj = { txt: G.obj.txt, ok, bonus: G.obj.bonus }; if (ok) { T.cash += G.obj.bonus; sum.money.push(['Sponsor bonus', G.obj.bonus]); T.rep = Math.min(100, T.rep + .5); } }
@@ -694,7 +697,8 @@ function postRace(G, W) {
   if (!G.legends) sum.jr = juniorRound(G, W.round);
   aiNews(G, W, rec);
   G.media = makeMedia(G, W, rec);
-  G.round++; G.wk = null; G.race = null;
+  G.round++; G.wk = null; G.race = null; G.tick = (G.tick || 0) + 1;
+  settleStaff(G); progressBuilds(G); eventsAfterRace(G);
   if (G.conf <= 0 && G.round >= 8 && !G.sacked) { G.sacked = true; news(G, `The board has lost all confidence. You have been dismissed by ${T.name}.`, 'bad'); }
   if (G.round < NR(G)) G.obj = makeObjective(G); else G.obj = null;
   if (G.round === SUMR(G) + 1) { aiExtend(G); news(G, 'Summer break: the driver market is open. Contracts you sign now start next season.', 'mkt'); }
@@ -762,7 +766,7 @@ function answerMedia(G, i) {
 }
 
 // ================= development =================
-function devEff(G, tid, area) { const t = G.teams[tid]; const f = area === 'aero' ? t.tun : t.fac; return atr(G, tid) * (.85 + f * .05) * (t.dev || 1); }
+function devEff(G, tid, area) { const t = G.teams[tid]; const f = area === 'aero' ? t.tun : t.fac; return atr(G, tid) * (.8 + f * .06) * staffMult(G, tid, area === 'aero' ? ['TD', 'AERO'] : ['TD', 'ENG']) * (t.dev || 1); }
 function canPU(G) { return G.pu[G.teams[G.me].pu].works === G.me; }
 function startProject(G, area, size, next) {
   const S = SIZES[size]; if (G.devLeft < S.cost) return 'Not enough left under the cost cap.';
@@ -786,6 +790,7 @@ function progressProjects(G) {
       if (p.next) { T.next[p.area === 'pu' ? 'aero' : p.area === 'rel' ? 'ch' : p.area] += p.gain; p.done = +p.gain.toFixed(2); p.valid = true; out.push({ area: p.area, size: p.size, gain: p.done, next: true }); news(G, `${SIZES[p.size].n} for next year's car (${AREAS[p.area]}) is banked: ${p.done >= 0 ? '+' : ''}${p.done.toFixed(1)}.`, 'dev'); return; }
       const obj = p.area === 'pu' ? G.pu[T.pu] : T; const key = p.area === 'pu' ? 'r' : p.area; const before = obj[key]; applyGain(obj, key, p.gain);
       p.done = +(obj[key] - before).toFixed(2); p.valid = false; out.push({ area: p.area, size: p.size, gain: p.done });
+      if (p.size === 'radical' && p.done > .5 && p.area !== 'pu' && Math.random() < .35) { const rival = carRank(G).filter(t => t !== G.me)[RI(0, 5)]; addEvent(G, { k: 'protest', p: { area: p.area, gain: p.done }, title: 'Protest', text: `${G.teams[rival].name} have protested your new ${AREAS[p.area].toLowerCase()} parts.`, opts: [{ t: 'Fight it at the stewards ($1M, about 60% to win)', k: 'fight' }, { t: 'Modify the parts (lose half the gain)', k: 'modify' }] }); }
       news(G, `${SIZES[p.size].n} (${AREAS[p.area]}) arrives: ${p.done >= 0 ? '+' : ''}${p.done.toFixed(1)} rating${p.done < 0 ? ' - the parts did not correlate with the wind tunnel' : ''}. Run an aero test in practice to validate it.`, p.done < 0 ? 'bad' : 'dev');
     }
   });
@@ -798,26 +803,22 @@ function aiFocus(G) {
   Object.values(G.teams).forEach(t => {
     if (t.id === G.me) { t.focus = G.focus; return; }
     const pos = order.indexOf(t.id) + 1; const prog = G.round / n;
-    t.focus = clamp((prog - .35) * 1.2 + (pos > 3 ? .15 : 0) + (pos > 6 ? .1 : 0), 0, .9);
+    const toMajor = G.legends ? 9 : nextMajor(G.year) - G.year;
+    t.focus = clamp((prog - .35) * 1.2 + (pos > 3 ? .15 : 0) + (pos > 6 ? .1 : 0) + (toMajor === 1 ? .35 : toMajor === 2 ? .1 : 0), 0, .95);
   });
 }
 function developAll(G) {
   Object.values(G.teams).forEach(t => {
-    const mine = t.id === G.me; const base = .24 * (mine ? .55 : 1) * Math.max(.6, 1 - (t.capHit || 0) / 40);
+    const mine = t.id === G.me; const base = .09 * (t.budget || 45) / 45 * Math.max(.6, 1 - (t.capHit || 0) / 40);
     ['aero', 'ch'].forEach(a => {
       const g = base * R_(0, 2) * devEff(G, t.id, a);
       applyGain(t, a, g * (1 - t.focus)); t.next[a] += g * t.focus * 1.25;
     });
     if (!mine) t.rel = clamp(t.rel + R_(0, .3), 50, 98);
   });
-  Object.values(G.pu).forEach(p => { if (p.works !== G.me) applyGain(p, 'r', .1 * R_(0, 2)); });
+  Object.values(G.pu).forEach(p => applyGain(p, 'r', .03 * R_(0, 2)));
 }
-function upgradeFacility(G, k) {
-  const T = G.teams[G.me]; const lv = T[k]; if (lv >= 5) return 'Already at the top level.';
-  const cost = facCost(lv); if (T.cash < cost) return 'Not enough cash.';
-  T.cash -= cost; T[k]++; news(G, `${FACS[k]} upgraded to level ${T[k]}.`, 'dev'); return null;
-}
-const facCost = lv => lv * 8 + 4;
+
 
 // ================= driver market =================
 const askSal = d => +Math.max(.5, 1 + Math.max(0, drvRating(d) - 76) ** 2 * .12).toFixed(1);
@@ -893,8 +894,9 @@ function seasonEnd(G) {
   const me = G.me, T = G.teams[me];
   // cost cap check
   let breach = null;
-  if (G.devLeft < 0) {
-    const over = -G.devLeft; const pct = over / CAP_TOTAL * 100;
+  const capOver = (T.budget - G.devLeft) - COST_CAP;
+  if (capOver > 0) {
+    const over = capOver; const pct = over / CAP_TOTAL * 100;
     if (pct <= 5) { const fine = +(over * 1.5).toFixed(1); T.cash -= fine; T.atrCut = .1; breach = `Minor cost cap breach ($${over.toFixed(1)}M over): $${fine}M fine and 10% less wind tunnel time next year.`; }
     else { const ded = Math.round(over * 3); G.cs[me] = Math.max(0, G.cs[me] - ded); T.atrCut = .2; breach = `Major cost cap breach ($${over.toFixed(1)}M over): ${ded} constructors' points deducted and 20% less wind tunnel time next year.`; }
     news(G, breach, 'bad');
@@ -910,10 +912,14 @@ function seasonEnd(G) {
   if (cchamp === me) { G.titles.wcc++; achieve(G, 'wcc', ACH.wcc, out); }
   achieve(G, 'survive', ACH.survive, out);
   const diff = T.exp - pos; G.conf = clamp(G.conf + diff * 6 + (diff >= 0 ? 10 : 0), 0, 100);
+  repSeasonEnd(G, pos);
+  if (T.sponsorRisk && pos > T.exp + 2) { T.rep = clamp(T.rep - 8, 20, 100); news(G, 'Your title sponsor walks away. Sponsor income drops next season.', 'bad'); } T.sponsorRisk = 0;
+  myDrivers(G).forEach(id => { const d = G.drivers[id]; if (d.wantsOut && d.yrs > 1 && Math.random() < .5) { d.leaving = true; news(G, `${d.n} pays his way out of his contract.`, 'bad'); } d.wantsOut = 0; d.no1 = 0; });
   S.verdict = diff >= 2 ? 'The board is delighted.' : diff >= 0 ? 'The board is satisfied - target met.' : diff >= -2 ? 'The board is disappointed.' : 'The board is furious.';
   if (G.conf < 15 && pos > T.exp + 1) { G.sacked = true; S.verdict = 'The board has dismissed you.'; }
   S.ach = out;
   if (!G.legends) S.jr = juniorSeasonEnd(G);
+  staffSeasonEnd(G); tpSeasonEnd(G); G.ult = null; G.events = [];
   G.history.push(S);
   news(G, `${YL(G, G.year)} champions: ${G.drivers[champ].n} (${tname(G, G.drivers[champ].team)}) and ${G.teams[cchamp].name}. ${T.name} finished P${pos}.`);
   G.phase = 'off'; G.offSum = S;
@@ -958,14 +964,17 @@ function newSeason(G) {
   }
   aiFillSeats(G);
   const order = csOrder(G); order.forEach((t, i) => G.lastRank[t] = i + 1);
+  const major = isMajor(G.year + 1) && !G.legends;
   Object.values(G.teams).forEach(t => {
-    ['aero', 'ch'].forEach(a => { t[a] = clamp(t[a] - (t[a] - 84) * .22 + R_(-1, 1) + (t.next[a] || 0), 55, 99); t.next[a] = 0; });
+    if (!major) ['aero', 'ch'].forEach(a => { t[a] = clamp(t[a] - (t[a] - 84) * .08 + R_(-.6, .6) + (t.next[a] || 0), 55, 99); t.next[a] = 0; });
     t.rel = clamp(t.rel + R_(-2, 3), 60, 97); t.capHit = 0;
     t.rep = clamp(t.rep + (6 - G.lastRank[t.id]) * 1.2, 30, 100);
     if (t.id === G.me) t.exp = Math.max(1, Math.min(10, G.lastRank[t.id] - (G.lastRank[t.id] > 1 ? 1 : 0)));
   });
-  Object.values(G.pu).forEach(p => p.r = clamp(p.r - (p.r - 85) * .15, 70, 99));
-  G.year++; G.round = 0; G.phase = 'hq'; G.devLeft = COST_CAP; G.focus = 0;
+  Object.values(G.pu).forEach(p => p.r = clamp(p.r - (p.r - 85) * .04, 70, 99));
+  G.year++; G.round = 0; G.phase = 'hq'; G.devLeft = G.teams[G.me].budget; G.focus = 0;
+  if (!G.legends) { applyRules(G); buildCalendar(G); renewPU(G); }
+  fillVacantTPs(G);
   G.tunnel = Math.round(TUNNEL_BASE * atr(G, G.me) * (1 - (G.teams[G.me].atrCut || 0))); G.teams[G.me].atrCut = 0;
   G.projects = G.projects.filter(p => p.left > 0); G.rookieFP = 0; G.fit = {};
   Object.keys(G.ds).forEach(k => { G.ds[k] = 0; G.dw[k] = 0; }); Object.keys(G.cs).forEach(k => { G.cs[k] = 0; G.cw[k] = 0; });
@@ -975,9 +984,18 @@ function newSeason(G) {
   G.obj = makeObjective(G);
   news(G, `The ${YL(G, G.year)} season begins. Board target: P${G.teams[G.me].exp} or better.`);
 }
-function takeNewJob(G) {
-  const tid = csOrder(G).slice().reverse().find(t => t !== G.me); G.me = tid; G.sacked = false; G.conf = 55; G.teams[tid].exp = Math.min(10, G.lastRank[tid] || 10);
-  G.academy = []; news(G, `${G.teams[tid].name} hire you as team principal. A fresh start.`);
+function renewPU(G) {
+  Object.values(G.teams).forEach(t => {
+    if (!t.puEnd || t.puEnd >= G.year || (G.pu[t.pu] && G.pu[t.pu].works === t.id)) return;
+    if (puHasRoom(G, t.pu) || puTeams(G, t.pu).includes(t.id)) { t.puEnd = G.year + RI(1, 3); if (t.id === G.me) news(G, `Your ${G.pu[t.pu].n} deal rolls over until ${t.puEnd} at a higher price.`, 'pu'); if (t.id === G.me) t.puFee += 2; }
+  });
+}
+function takeNewJob(G, pickT) {
+  const tid = pickT || csOrder(G).slice().reverse().find(t => t !== G.me); G.teams[G.me].vacant = 1; G.me = tid; G.sacked = false; G.conf = 55; G.teams[tid].exp = Math.min(10, G.lastRank[tid] || 10);
+  G.academy = []; G.events = []; G.ult = null; G.projects = []; G.builds = []; G.mgr.teams.push(tid); G.mgr.rep = Math.max(5, G.mgr.rep - 10);
+  const p = teamTP(G, tid); if (p) { p.team = null; p.away = 1; }
+  G.devLeft = Math.min(G.devLeft, G.teams[tid].budget); fillVacantTPs(G);
+  news(G, `${G.teams[tid].name} hire you as team principal. A fresh start.`);
 }
 
 if (typeof module !== 'undefined') module.exports = {};

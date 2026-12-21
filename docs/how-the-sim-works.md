@@ -75,3 +75,26 @@ Gains shrink as a rating gets close to 100. AI teams develop a bit every race. O
 ## Board
 
 Board confidence moves every race based on points versus what your target position would normally score, plus a nudge for being above or below target in the table. At the end of the season it moves again on final position. You get sacked if confidence is low and you missed the target by more than one place.
+
+## Staff
+
+Each team has five key people. Their ratings feed straight into the sim:
+
+- technical director and head of aerodynamics: aero development rate (`0.2 + 0.9 x average rating / 100`)
+- technical director and head of engineering: chassis and reliability development, plus how quickly setups improve in practice
+- head of strategy: how well and how fast the AI (and your engineer, on auto) reacts to rain, safety cars and tyre wear
+- sporting director: pit stop times, slow stop chance, unsafe releases
+
+Staff signed from another team serve gardening leave (6-12 races) before they start. Vacant roles get an interim rated in the 60s.
+
+## Progress
+
+Every team gains about 0.09 rating points a race per area before multipliers (facilities, staff, ATR, budget). A major package is worth about +0.9 with a wide spread, so a bad one can lose performance. Over a winter the field closes up by 8%. Without a rules reset a midfield team gains maybe one or two places a season if everything goes right.
+
+## Regulation resets
+
+At 2030, 2034 and so on, every car is rebuilt: `78 + TD and department skill + facilities + budget + banked next-year development + concept luck`. Power units reset at 2030 and every eight years after. New manufacturers start about 2.5 points down.
+
+## Pressure
+
+At rounds 8 and 16, a team two or more places below target with a nervous board gets an ultimatum: score a set number of points in the next four races or the team principal goes.

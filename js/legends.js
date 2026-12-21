@@ -62,7 +62,7 @@ const LCAL = [
   ['Australia', 'Melbourne', 'AUS', 58, 80, 19, .9, .45, .5, .18, 1.3, 0, 0, 'au-1953', 3, 34]
 ].map(mkTrack);
 const LDATES = ['Mar', 'Mar', 'Apr', 'Apr', 'May', 'May', 'Jun', 'Jun', 'Jul', 'Jul', 'Jul', 'Aug', 'Aug', 'Sep', 'Sep', 'Sep', 'Oct', 'Oct', 'Oct', 'Nov'];
-const CAL = G => G && G.legends ? LCAL : TRACKS;
+const CAL = G => G && G.legends ? LCAL : (G && G.cal) || TRACKS;
 const NR = G => CAL(G).length;
 const DT = (G, i) => (G && G.legends ? LDATES : DATES)[i];
 const SUMR = G => G && G.legends ? 10 : SUMMER;
@@ -78,6 +78,7 @@ function newLegends(me) {
   carRank(G).forEach((t, i) => { G.lastRank[t] = i + 1; G.teams[t].exp = Math.min(10, i + 2); }); G.teams[carRank(G)[0]].exp = 2;
   LDRV.forEach(a => { const d = mkDriver(['L' + a[0], a[1], a[2], 30, a[4], a[5], a[6], a[7], a[8], a[4], null, 1, 0]); d.code = a[0]; d.era = a[3]; d.st.titles = a[9]; G.drivers[d.id] = d; G.ds[d.id] = 0; G.dw[d.id] = 0; });
   G.tunnel = Math.round(TUNNEL_BASE * atr(G, me));
+  initWorld(G); G.devLeft = 45;
   const base = Object.keys(G.teams).sort(() => Math.random() - .5);
   G.draft = { order: base.concat(base.slice().reverse()), i: 0, log: [] };
   draftAI(G);

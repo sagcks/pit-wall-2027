@@ -43,8 +43,26 @@ No frameworks, no build step, no backend. Just HTML, CSS and plain JavaScript.
 - Drivers develop toward their potential, the best move up, and new rookies enter F3 every year
 - Sign up to 4 juniors to your academy, run them in FP1, and sign them for F1
 
+**People**
+- Real technical directors, aero chiefs, heads of engineering, strategists and sporting directors at every team (James Allison, Adrian Newey, Hannah Schmitz, Pierre Waché...), plus new staff coming through every year
+- Staff drive development speed, setups, strategy calls and pit stops. Poach them from rivals, but they serve gardening leave first
+- Real team principals. AI teams sack theirs when results go wrong, and if your reputation is good enough you get the call
+
+**The long game**
+- Slow, realistic progress: upgrades bring tenths, not seconds, and some of them don't work. A backmarker doesn't become a title contender in two years
+- Facilities take seasons to build: a new wind tunnel is 36 races of construction
+- Owners fund different development budgets: not everyone can spend up to the cap
+- Rule tweaks every winter, FIA technical directives mid-season, and a full reset every four years. 2030 brings the new 2.1-litre turbo V8s and new chassis rules: banked next-year development, your people and your facilities decide who gets it right
+- Engine supply deals with renewal risk, the 2030 two-teams-per-manufacturer limit, ADUO catch-up upgrades for engine makers who fall behind, Cadillac's own GM engine from 2030, and talks with manufacturers who aren't in F1 yet
+- Rotating calendar: Spa and Barcelona alternate, Portimão and Istanbul have fixed-term deals, and other venues rotate in when they end. Six random sprint weekends a year
+
+**Pressure**
+- Board ultimatums when you fall behind target: hit the points or you're gone
+- Rivals bidding for your staff, unhappy drivers demanding number one status, owners worried about money, sponsors threatening to walk, protests against radical upgrades
+
 **Seasons**
 - Driver market after the summer break. Buyouts, contract lengths, drivers turning you down
+- Job offers from other teams, and sackings
 - Ageing, retirements, records, achievements and a season history
 
 ## Screenshots
@@ -83,6 +101,7 @@ css/style.css         all styles
 js/data.js            teams, drivers, power units, circuits, F2 and F3 grids
 js/tracks.js          circuit outlines (generated, see below)
 js/engine.js          weekend sim, race engine, components, development, market, seasons
+js/world.js           calendar rotation, regulations, engine supply, facilities, staff, team principals, pressure events
 js/juniors.js         F2 and F3 seasons, promotions, new rookies
 js/legends.js         Legends mode data and draft
 js/ui.js              screens and input
@@ -104,11 +123,11 @@ python3 tools/build_tracks.py f1-circuits.geojson
 
 ## Saves
 
-Progress is stored in `localStorage`, so it lives in the browser you play in. The Settings tab gives you a code you can paste into another browser to carry a career over. Saves from 0.2 and earlier don't load in 0.3.
+Progress is stored in `localStorage`, so it lives in the browser you play in. The Settings tab gives you a code you can paste into another browser to carry a career over. Saves from 0.3 carry over to 0.4. Saves from 0.2 and earlier don't load.
 
 ## Notes
 
-Driver and car ratings are my own estimates, tuned so the game plays well. They aren't official numbers. The 2027 F2 and F3 grids are a projection from 2026 results, not announced line-ups.
+Driver, staff and car ratings (and staff ages) are my own estimates, tuned so the game plays well. They aren't official numbers. The new manufacturers you can talk to (Toyota, Hyundai, Porsche, BMW, Cosworth) are a gameplay scenario, not real announcements. The 2027 F2 and F3 grids are a projection from 2026 results, not announced line-ups.
 
 This is a fan project. It isn't affiliated with or endorsed by Formula 1, the FIA, Formula 2, Formula 3 or any team. Names are used for identification only.
 

@@ -1,7 +1,7 @@
 // Pit Wall 2027 - all screens and input handling.
 {
 const KEY = 'pitwall2027_save_v1';
-let G = null, tmode = 'real', tab = 'hq', RS = null, toastT = null, mkFilter = 'all', mkSel = null, jrTab = 'F2', projNext = false;
+let G = null, stRole = 'TD', stSel = null, tmode = 'real', tab = 'hq', RS = null, toastT = null, mkFilter = 'all', mkSel = null, jrTab = 'F2', projNext = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const M = x => (x < 0 ? '-' : '') + '$' + Math.abs(x).toFixed(1) + 'M';
@@ -23,13 +23,13 @@ function setTeamColour() { document.documentElement.style.setProperty('--tc', G 
 function trackSvg(tr, cls) { const d = TRACK_MAPS[tr.map] || ''; const m = d.match(/^M(\d+) (\d+)/); return `<svg class="${cls || 'tmap'}" viewBox="0 0 600 340" aria-label="${esc(tr.c)} layout"><path d="${d}" fill="none" stroke="#3a3a4c" stroke-width="16" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--tc)" stroke-width="3" stroke-linejoin="round"/>${m ? `<circle cx="${m[1]}" cy="${m[2]}" r="7" fill="#fff"/>` : ''}</svg>`; }
 
 // ---------------- top bar ----------------
-function tabs() { const t = [['hq', 'Paddock'], ['factory', 'Factory'], ['garage', 'Garage'], ['drivers', 'Drivers']]; if (!G.legends) t.push(['juniors', 'F2 and F3']); return t.concat([['standings', 'Standings'], ['calendar', 'Calendar'], ['news', 'News'], ['records', 'Records'], ['save', 'Settings']]); }
+function tabs() { const t = [['hq', 'Paddock'], ['factory', 'Factory'], ['garage', 'Garage'], ['staff', 'Staff'], ['drivers', 'Drivers']]; if (!G.legends) t.push(['juniors', 'F2 and F3']); return t.concat([['standings', 'Standings'], ['calendar', 'Calendar'], ['news', 'News'], ['records', 'Records'], ['save', 'Settings']]); }
 function renderTop() {
   const top = $('top'); if (!G) { top.hidden = true; return; } top.hidden = false;
   const T = G.teams[G.me]; const inWk = !!G.wk;
   top.innerHTML = `<div class="row"><div class="tn"><i></i>${esc(T.name)}</div>
   <span class="kv">${G.legends ? 'Legends season' : 'Season'}<b>${G.year}</b></span><span class="kv">Round<b>${Math.min(G.round + 1, NR(G))}/${NR(G)}</b></span>
-  <span class="kv">Cash<b>${M(T.cash)}</b></span><span class="kv">Cost cap headroom<b style="color:${G.devLeft < 0 ? '#ff6b6b' : 'inherit'}">${M(G.devLeft)}</b></span>
+  <span class="kv">Cash<b>${M(T.cash)}</b></span><span class="kv">Dev budget left<b style="color:${G.devLeft < 0 ? '#ff6b6b' : 'inherit'}">${M(G.devLeft)}</b></span>
   <span class="kv">Board<b>${Math.round(G.conf)}%</b><span class="conf">${bar(G.conf, G.conf < 30 ? '#ff4d4d' : G.conf < 55 ? '#ffcc00' : '#3ddc84')}</span></span></div>
   ${inWk ? '' : `<nav id="tabs">${tabs().map(([k, n]) => `<button data-a="tab" data-k="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>`}`;
 }
@@ -41,16 +41,16 @@ function render() {
   if (G.sacked) { m.innerHTML = sackedView(); return; }
   if (G.wk) { m.innerHTML = weekendView(); if (G.wk.step === 'live') startLive(); return; }
   if (G.phase === 'off' && tab === 'hq') { m.innerHTML = offView(); return; }
-  m.innerHTML = ({ hq: hqView, factory: factoryView, garage: garageView, drivers: driversView, juniors: juniorsView, standings: standingsView, calendar: calendarView, news: newsView, records: recordsView, save: saveView })[tab]();
+  m.innerHTML = ({ hq: hqView, staff: staffView, factory: factoryView, garage: garageView, drivers: driversView, juniors: juniorsView, standings: standingsView, calendar: calendarView, news: newsView, records: recordsView, save: saveView })[tab]();
 }
 
 // ---------------- title ----------------
 const DIFF = t => t.exp <= 3 ? 'Title favourite' : t.exp <= 6 ? 'Midfield fighter' : t.exp <= 8 ? 'Rebuild job' : 'Hard mode';
 function titleView() {
-  const sv = loadSave(); const old = sv && (sv.v || 1) < SAVE_VERSION;
+  const sv = loadSave(); const old = sv && (sv.v || 1) < 2;
   let html = '';
   if (sv && !old) html += `<div class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><div><h3>Continue your career</h3><span class="muted">${esc(sv.teams[sv.me].name)} · ${esc(YL(sv, sv.year))} · round ${Math.min(sv.round + 1, NR(sv))}</span></div><button class="go" data-a="continue">Continue</button></div>`;
-  if (old) html += `<div class="card" style="margin-bottom:18px;border-color:var(--warn)"><h3>Your save is from an older version</h3><p class="muted">Version 0.3 changed too much under the hood (tyre sets, components, F2 and F3) to carry old careers over. Start a new one below.</p></div>`;
+  if (old) html += `<div class="card" style="margin-bottom:18px;border-color:var(--warn)"><h3>Your save is from an older version</h3><p class="muted">Saves from before 0.3 can't be carried over. Start a new career below.</p></div>`;
   html += `<div class="opt" style="margin-bottom:16px"><button class="${tmode === 'real' ? 'on' : ''}" data-a="tmode" data-k="real">2027 season</button><button class="${tmode === 'leg' ? 'on' : ''}" data-a="tmode" data-k="leg">Legends</button></div>`;
   if (tmode === 'leg') html += legendsPick();
   else {
@@ -100,6 +100,8 @@ function compAlerts() {
 function hqView() {
   if (G.round >= NR(G)) return `<div class="next"><h2>Season complete</h2><p>The ${esc(YL(G, G.year))} championship is over.</p><button class="go" data-a="seasonend">Season review</button></div>`;
   const tr = CAL(G)[G.round]; const T = G.teams[G.me];
+  const evs = (G.events || []).map(e => `<div class="card evcard"><span class="tag ${e.k === 'ult' || e.k === 'protest' ? 'r' : 'y'}">${esc(e.title)}</span><p style="margin:8px 0">${esc(e.text)}</p><div class="opt">${e.opts.map(o => `<button data-a="ev" data-id="${e.id}" data-k="${o.k}">${esc(o.t)}</button>`).join('')}</div></div>`).join('');
+  const ult = G.ult ? `<div class="alert" style="border-color:#ff4d4d;background:#3a1414"><b>Board ultimatum:</b> ${G.cs[G.me] - G.ult.from} of ${G.ult.need} points scored. Deadline: after round ${G.ult.by}.</div>` : '';
   const media = G.media ? `<div class="card" style="border-color:var(--warn);margin-bottom:16px"><span class="tag y">Media</span><h3 style="margin-top:8px">"${esc(G.media.q)}"</h3><div class="opt">${G.media.o.map((o, i) => `<button data-a="media" data-k="${i}">${esc(o.t)}</button>`).join('')}</div></div>` : '';
   const ls = G.lastSum; const lr = G.res[G.round - 1] && G.res[G.round - 1].R;
   const last = ls ? `<div class="card"><h3>Last race${G.round ? ' · ' + CAL(G)[G.round - 1].n : ''}</h3>${lr ? `<p>${myDrivers(G).map(id => { const i = lr.order.indexOf(id); return `${SN(id)} <b>${i < 0 ? (lr.dnf[id] ? 'DNF' : '—') : 'P' + (i + 1)}</b>`; }).join(' · ')}</p>` : ''}
@@ -110,11 +112,12 @@ function hqView() {
    ${ls.jr ? Object.keys(ls.jr).map(s => `<p class="small">${s} round ${ls.jr[s].rd}: ${DNm(ls.jr[s].fe)} wins the feature, ${DNm(ls.jr[s].sp)} the sprint</p>`).join('') : ''}
    <p class="muted small">Board confidence ${ls.conf >= 0 ? '+' : ''}${ls.conf.toFixed(1)}</p></div>` : '';
   const alerts = compAlerts();
-  return `${media}<div class="hq"><div>
+  return `${ult}${evs}${media}<div class="hq"><div>
   <div class="next"><div><span class="tag">Round ${G.round + 1}</span>${tr.sp ? '<span class="tag r">Sprint weekend</span>' : ''}${tr.st ? '<span class="tag">Street circuit</span>' : ''}</div>
   <div class="nexttop"><div><h2 style="margin-top:10px">${tr.n} GP</h2><p class="muted" style="margin-top:-6px">${tr.c} · ${DT(G, G.round)}${G.legends ? '' : ' ' + G.year} · ${tr.laps} laps · around ${tr.tt}°C track</p>
    <p class="small">Tyres: <b>Hard ${compoundLabel(tr, 'H')}</b> · <b>Medium ${compoundLabel(tr, 'M')}</b> · <b>Soft ${compoundLabel(tr, 'S')}</b> · ${tr.sp ? '12 sets (2H 4M 6S)' : '13 sets (2H 3M 8S)'}</p></div>${trackSvg(tr)}</div>
   ${trackStats(tr)}
+  ${G.rules && G.rules.list.length && G.round < 3 ? `<p class="small"><span class="tag">${G.rules.major ? 'New regulations' : 'Rule changes'}</span>${esc(G.rules.list.join(' · '))}</p>` : ''}
   ${G.obj ? `<p style="margin-top:14px"><span class="tag y">Sponsor bonus ${M(G.obj.bonus)}</span>${esc(G.obj.txt)}</p>` : ''}
   ${alerts.length ? `<div class="alert">${alerts.map(a => `<p>${a}</p>`).join('')}<button class="sm" data-a="tab" data-k="garage">Garage</button></div>` : ''}
   <button class="go" style="margin-top:8px;min-width:200px" data-a="startwk">Go to ${tr.n}</button></div>
@@ -337,11 +340,12 @@ function factoryView() {
   const T = G.teams[G.me]; const pu = G.pu[T.pu]; const works = pu.works === G.me;
   const best = k => Math.max(...Object.values(G.teams).map(t => t[k]));
   const vals = { aero: T.aero, ch: T.ch, pu: pu.r, rel: T.rel }; const bests = { aero: best('aero'), ch: best('ch'), pu: Math.max(...Object.values(G.pu).map(p => p.r)), rel: best('rel') };
-  const active = G.projects.filter(p => p.left > 0); const used = CAP_TOTAL - CAP_COMMITTED - G.devLeft;
+  const active = G.projects.filter(p => p.left > 0); const used = T.budget - G.devLeft;
   return `<h2>Factory</h2>
   <div class="hq"><div class="card"><h3>Cost cap ${M(CAP_TOTAL)}</h3>
    <div class="capbar"><i style="width:${CAP_COMMITTED / CAP_TOTAL * 100}%;background:#555"></i><i style="width:${clamp(used, 0, 60) / CAP_TOTAL * 100}%;background:var(--tc)"></i></div>
-   <p class="small">Committed (staff, build, operations): <b>${M(CAP_COMMITTED)}</b> · development and repairs so far: <b>${M(used)}</b> · headroom: <b style="color:${G.devLeft < 0 ? '#ff6b6b' : '#7ef0aa'}">${M(G.devLeft)}</b></p>
+   <p class="small">Committed (staff, build, operations): <b>${M(CAP_COMMITTED)}</b> · development and repairs so far: <b>${M(used)}</b> · budget left: <b style="color:${G.devLeft < 0 ? '#ff6b6b' : '#7ef0aa'}">${M(G.devLeft)}</b> · room under the cap: <b>${M(COST_CAP - used)}</b></p>
+   <p class="small">Your owners fund <b>${M(T.budget)}</b> of the ${M(COST_CAP)} the cap allows for development. ${T.budget < COST_CAP ? 'The big teams spend all of it.' : 'You can spend up to the cap.'}</p>
    <p class="small muted">Crash damage comes out of the same headroom. Overspend up to 5% means a fine and less wind tunnel time next year. More than that costs championship points.</p>
    ${G.capLog.length ? `<details><summary class="small">Spending log</summary><table class="small">${G.capLog.slice(0, 20).map(l => `<tr><td>R${l.r + 1}</td><td>${esc(l.why)}</td><td style="text-align:right">${M(l.cost)}</td></tr>`).join('')}</table></details>` : ''}</div>
   <div class="card"><h3>Wind tunnel: ${G.tunnel} hours left</h3><p class="small muted">Your aero testing allowance is ${Math.round(atr(G, G.me) * 100)}% of the base, set by last year's finish. Aero projects use hours.</p>
@@ -357,8 +361,57 @@ function factoryView() {
     return `<div class="projrow"><span class="small"><b>${S.n}</b><br><span class="muted">${M(S.cost)}${a === 'aero' ? ` · ${S.wt} h tunnel` : ''} · ${Math.max(1, S.races - (G.teams[G.me].fac >= 5 ? 1 : 0))} races · about +${e.toFixed(1)}${s === 'radical' ? ', risky' : ''}</span></span><button data-a="proj" data-k="${a}" data-id="${s}" ${dis ? 'disabled' : ''}>Start</button></div>`;
   }).join('')}</div>`).join('')}</div>
   <h3 style="margin-top:20px">In development</h3>${active.length ? `<div class="card"><table>${active.map(p => `<tr><td>${SIZES[p.size].n}</td><td>${AREAS[p.area]}${p.next ? ' <span class="tag">next year</span>' : ''}</td><td>Arrives in ${p.left} race${p.left > 1 ? 's' : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nothing in the pipeline.</p>'}
-  <h3 style="margin-top:20px">Facilities <span class="muted small">(paid from cash, outside the cap)</span></h3>
-  <div class="grid">${Object.keys(FACS).map(k => `<div class="card"><h3>${FACS[k]}</h3><p style="font-size:24px;font-weight:900;margin:0">${'■'.repeat(T[k])}<span style="opacity:.25">${'■'.repeat(5 - T[k])}</span></p><p class="small muted">${{ tun: 'Better aero development.', sim: 'Better setups in practice.', fac: 'Better chassis, PU and reliability development. Level 5 delivers parts a race sooner.', pit: 'Faster stops and fewer slow ones.' }[k]}</p>${T[k] < 5 ? `<button data-a="fac" data-k="${k}" ${T.cash < facCost(T[k]) ? 'disabled' : ''}>Upgrade for ${M(facCost(T[k]))}</button>` : '<span class="tag g">Maximum</span>'}</div>`).join('')}</div>`;
+  ${facilitiesView(T)}
+  ${rulesView()}
+  ${engineView(T)}`;
+}
+function facilitiesView(T) {
+  const B = G.builds || [];
+  return `<h3 style="margin-top:20px">Facilities <span class="muted small">(built from cash, outside the cap. They take time.)</span></h3>
+  <div class="grid">${Object.keys(FACS).map(k => { const b = B.find(x => x.k === k); return `<div class="card"><h3>${FACS[k]}</h3><p style="font-size:24px;font-weight:900;margin:0">${'■'.repeat(T[k])}<span style="opacity:.25">${'■'.repeat(5 - T[k])}</span></p><p class="small muted">${{ tun: 'Aero development rate.', sim: 'Setup quality in practice.', fac: 'Chassis, reliability and PU development. Level 5 delivers parts a race sooner.', pit: 'Faster stops and fewer slow ones.' }[k]}</p>
+  ${b ? `<p class="small">Building level ${b.to}: ${b.total - b.left} of ${b.total} races</p>${bar((b.total - b.left) / b.total * 100)}` : T[k] < 5 ? `<button data-a="build" data-k="${k}" ${T.cash < facCost(k, T[k]) || B.length >= 2 ? 'disabled' : ''}>Build level ${T[k] + 1}: ${M(facCost(k, T[k]))}, ${FAC_TIME[k]} races</button>` : '<span class="tag g">Maximum</span>'}</div>`; }).join('')}</div>`;
+}
+function rulesView() {
+  if (G.legends) return '';
+  const nm = nextMajor(G.year);
+  return `<div class="card" style="margin-top:16px"><h3>Regulations</h3><p class="small">${G.year}: ${esc((G.rules && G.rules.list.join(' · ')) || 'no changes')}</p>
+  <p class="small">Next big reset: <b>${nm}</b>${isPuMajor(nm) ? ' (new chassis and new power units' + (nm === 2030 ? ': 2.1-litre turbo V8' : '') + ')' : ' (new chassis rules)'}. In ${nm - G.year} season${nm - G.year > 1 ? 's' : ''}.</p>
+  <p class="small muted">At a reset the cars are rebuilt from scratch. What carries over: next-year development you banked, your technical director and heads of department, your facilities and your budget. Plus some luck with the concept. Smaller rule tweaks land every winter, and the FIA can issue technical directives mid-season.</p></div>`;
+}
+function engineView(T) {
+  if (G.legends) return '';
+  const p = G.pu[T.pu]; const works = p.works === G.me; const offers = puOffers(G);
+  return `<div class="card" style="margin-top:16px"><h3>Power unit: ${esc(p.n)} <span class="muted small">rated ${p.r.toFixed(1)}</span></h3>
+  <p class="small">${works ? 'You are the works team.' : `Customer deal until <b>${T.puEnd}</b> · ${M(T.puFee || 0)} a season.`} ${G.pu[T.pu].since ? '' : ''}Suppliers: ${Object.keys(G.pu).map(k => `${esc(G.pu[k].n)} (${puTeams(G, k).map(t => esc(G.teams[t].name)).join(', ')})`).join(' · ')}</p>
+  <p class="small muted">Each manufacturer can supply ${supplyLimit(G)} teams${G.year < 2030 ? ', dropping to 2 from 2030' : ''}. Engine makers more than 2% off the best get extra upgrades (ADUO).</p>
+  ${!works && T.puEnd <= G.year && G.phase === 'off' ? `<h3>Your deal is up</h3>${offers.map(o => `<div class="projrow"><span class="small"><b>${esc(o.n)}</b> rated ${o.r.toFixed(1)} · ${M(o.fee)}/yr · ${o.chance}% they say yes</span><span>${[2, 3].map(y => `<button class="sm" data-a="pu" data-k="${o.k}" data-id="${y}">${y} yrs</button>`).join(' ')}</span></div>`).join('')}` : ''}
+  ${!works ? `<h3 style="margin-top:12px">New manufacturers</h3><p class="small muted">Talk to an engine maker not in F1 yet. If they commit, they arrive as your works partner when the next power unit rules start, with years of development behind them. One approach per season.</p>
+  ${MFR_POOL.map(m => { const taken = (G.newMfr || []).find(x => x.id === m.id); return `<div class="projrow"><span class="small"><b>${m.n}</b>${taken ? ` committed to ${esc(G.teams[taken.team].name)} from ${taken.year}` : ''}</span>${taken ? '' : `<button class="sm" data-a="mfr" data-k="${m.id}" ${(G.approached || {})[G.year] ? 'disabled' : ''}>Open talks</button>`}</div>`; }).join('')}` : ''}</div>`;
+}
+
+// ---------------- staff ----------------
+function staffView() {
+  const mine = Object.values(G.staff).filter(s => s.team === G.me);
+  const list = Object.values(G.staff).filter(s => s.role === stRole && s.team !== G.me).sort((a, b) => b.r - a.r);
+  const sel = stSel && G.staff[stSel] ? staffOffer(G.staff[stSel]) : '';
+  const tps = Object.values(G.teams).map(t => ({ t, p: teamTP(G, t.id) }));
+  return `<h2>Staff</h2><div class="card" style="margin-bottom:16px"><h3>You</h3><p>Team principal of <b>${esc(G.teams[G.me].name)}</b> · reputation <b>${Math.round(G.mgr.rep)}</b>/100 · ${G.mgr.seasons} season${G.mgr.seasons === 1 ? '' : 's'} · teams: ${G.mgr.teams.map(t => esc(G.teams[t].name)).join(', ')}</p><p class="small muted">Reputation rises when you beat the board's target. It decides which teams call you when a job opens.</p></div>
+  <div class="grid">${STAFF_ROLES.map(role => { const all = mine.filter(s => s.role === role); return `<div class="card"><h3>${ROLES[role].n}</h3><p class="small muted">${ROLES[role].d}</p>${all.map(s => `<div class="drv" style="margin:8px 0"><div class="num" style="width:46px;height:46px;font-size:22px">${s.r}</div><div><b>${esc(s.n)}</b>${s.interim ? ' <span class="tag">Interim</span>' : ''}<div class="small muted">${s.nat} · ${s.age} · ${M(s.sal)}/yr · ${s.yrs > 0 ? s.yrs + ' yr' + (s.yrs > 1 ? 's' : '') : 'contract ends'}</div>${(s.join || 0) > G.tick ? `<div class="small" style="color:var(--warn)">Gardening leave: joins in ${s.join - G.tick} races</div>` : ''}${s.leaving ? `<div class="small" style="color:#ff8a8a">Leaving in ${Math.max(0, s.leaving - G.tick)} races</div>` : ''}</div></div>
+   <div class="opt">${s.yrs <= 1 && !s.leaving ? `<button class="sm" data-a="srenew" data-id="${s.id}">Renew</button>` : ''}${!s.leaving ? `<button class="sm" data-a="sfire" data-id="${s.id}">Release</button>` : ''}</div>`).join('') || '<p class="small" style="color:#ff8a8a">Vacant - hire someone</p>'}</div>`; }).join('')}</div>
+  <h3 style="margin-top:20px">Hire</h3>${sel}
+  <div class="opt" style="margin-bottom:10px">${STAFF_ROLES.map(r => `<button class="${stRole === r ? 'on' : ''}" data-a="srole" data-k="${r}">${ROLES[r].n}</button>`).join('')}</div>
+  <div class="card scroll"><table><tr><th>Name</th><th>Team</th><th>Age</th><th>Rating</th><th>Salary</th><th></th></tr>${list.map(s => `<tr><td>${esc(s.n)} <span class="small muted">${s.nat}</span>${s.gen && s.age < 41 ? ' <span class="tag">Rising</span>' : ''}</td><td>${s.team ? sw(s.team) + esc(G.teams[s.team].name) : '<span class="muted">Free</span>'}</td><td>${s.age}</td><td><b>${s.r}</b></td><td class="small">${M(s.sal)}</td><td><button class="sm" data-a="ssel" data-id="${s.id}">Approach</button></td></tr>`).join('')}</table></div>
+  <h3 style="margin-top:20px">Team principals</h3><div class="card"><table>${tps.map(({ t, p }) => `<tr class="${t.id === G.me ? 'me' : ''}"><td>${sw(t.id)}${esc(t.name)}</td><td>${t.id === G.me ? 'You' : p ? esc(p.n) : '<span class="muted">Vacant</span>'}</td><td>${p && t.id !== G.me ? p.r : ''}</td></tr>`).join('')}</table>
+  <p class="small muted" style="margin-top:8px">Available: ${Object.values(G.tps).filter(p => !p.team && !p.away).map(p => esc(p.n)).join(', ') || 'nobody'}</p></div>`;
+}
+function staffOffer(s) {
+  const o = window._so || {}; if (o.id !== s.id) { o.id = s.id; o.sal = +(s.sal * 1.2).toFixed(1); o.yrs = 2; } window._so = o;
+  const ch = staffInterest(G, s, o.sal);
+  return `<div class="card" style="margin-bottom:16px;border-color:var(--tc)"><h3>${esc(s.n)} <span class="small muted">${ROLES[s.role].n} · rated ${s.r} · ${s.team ? esc(G.teams[s.team].name) : 'free'}</span></h3>
+  <div class="opt">${[1, 1.2, 1.5, 2].map(f => { const v = +(s.sal * f).toFixed(1); return `<button class="${Math.abs(o.sal - v) < .05 ? 'on' : ''}" data-a="ssal" data-k="${v}">${M(v)}</button>`; }).join('')}</div>
+  <div class="opt" style="margin-top:8px">${[1, 2, 3].map(y => `<button class="${o.yrs === y ? 'on' : ''}" data-a="syrs" data-k="${y}">${y} yr${y > 1 ? 's' : ''}</button>`).join('')}</div>
+  <p>Chance he says yes: <b>${ch}%</b>${s.team ? ` · gardening leave: about ${LEAVE[s.role]} races before he starts` : ''}. Whoever holds the role now leaves when he arrives.</p>
+  <div class="opt"><button class="go" data-a="shire">Make the offer</button><button data-a="sunsel">Cancel</button></div></div>`;
 }
 
 // ---------------- garage: power unit and gearbox ----------------
@@ -418,7 +471,7 @@ function standingsView() {
 function calendarView() {
   return `<h2>${esc(YL(G, G.year))} calendar</h2><div class="card scroll"><table><tr><th>Rd</th><th>Date</th><th></th><th>Grand Prix</th><th>Tyres</th><th>Winner</th><th>Your best</th></tr>${CAL(G).map((t, i) => {
     const r = G.res[i] && G.res[i].R; let best = ''; if (r) { const ps = myDrivers(G).map(id => r.order.indexOf(id)).filter(x => x >= 0); best = ps.length ? 'P' + (Math.min(...ps) + 1) : 'DNF'; }
-    return `<tr class="${i === G.round ? 'me' : ''}"><td>${i + 1}</td><td class="small">${DT(G, i)}</td><td>${trackSvg(t, 'tmap xs')}</td><td>${t.n}${t.sp ? ' <span class="tag r">Sprint</span>' : ''}${!G.legends && F2_CAL.includes(i) ? ' <span class="tag">F2</span>' : ''}${!G.legends && F3_CAL.includes(i) ? ' <span class="tag">F3</span>' : ''}<div class="small muted">${t.c}</div></td><td class="small">${compoundLabel(t, 'H')}-${compoundLabel(t, 'S')}</td><td>${r ? DNm(r.order[0]) : ''}</td><td>${best}</td></tr>`;
+    return `<tr class="${i === G.round ? 'me' : ''}"><td>${i + 1}</td><td class="small">${DT(G, i)}</td><td>${trackSvg(t, 'tmap xs')}</td><td>${t.n}${t.sp ? ' <span class="tag r">Sprint</span>' : ''}${!G.legends && [8, 11, 16].includes(i) ? ' <span class="tag">Rotating</span>' : ''}${!G.legends && F2_CAL.includes(i) ? ' <span class="tag">F2</span>' : ''}${!G.legends && F3_CAL.includes(i) ? ' <span class="tag">F3</span>' : ''}<div class="small muted">${t.c}</div></td><td class="small">${compoundLabel(t, 'H')}-${compoundLabel(t, 'S')}</td><td>${r ? DNm(r.order[0]) : ''}</td><td>${best}</td></tr>`;
   }).join('')}</table></div>`;
 }
 function newsView() { return `<h2>Paddock news</h2><div class="card feed">${G.news.map(n => `<p><span class="muted small">${n.y} · R${n.r + 1}</span> ${n.k === 'ach' ? '<span class="tag y">Achievement</span>' : n.k === 'mkt' ? '<span class="tag">Market</span>' : n.k === 'dev' ? '<span class="tag g">Factory</span>' : n.k === 'bad' ? '<span class="tag r">Setback</span>' : n.k === 'jr' ? '<span class="tag">Juniors</span>' : ''}${esc(n.s)}</p>`).join('')}</div>`; }
@@ -444,14 +497,17 @@ function offView() {
   <p>Drivers' champion: <b>${S.champ && G.drivers[S.champ] ? DNm(S.champ) : '—'}</b> · Constructors' champion: <b>${esc(G.teams[S.cchamp].name)}</b></p>
   <p>${S.wins} wins · ${S.pod} podiums · ${S.poles} poles · crash damage ${M(S.crash || 0)}</p>${S.ach.map(a => `<p><span class="tag y">Achievement</span>${esc(a)}</p>`).join('')}
   ${S.jr ? `<p class="small">F2 champion: <b>${DNm(S.jr.F2)}</b> · F3 champion: <b>${DNm(S.jr.F3)}</b>${S.jr.up.length ? ` · up to F2: ${esc(S.jr.up.join(', '))}` : ''}</p>` : ''}</div>
+  ${(G.offers || []).length ? `<div class="card" style="margin-top:16px;border-color:var(--warn)"><h3>Job offers</h3><p class="small muted">Your reputation is ${Math.round(G.mgr.rep)}. Taking a job means leaving ${esc(G.teams[G.me].name)} now.</p>${G.offers.map(o => { const t = G.teams[o.team]; return `<div class="projrow"><span>${sw(o.team)}<b>${esc(t.name)}</b> <span class="small muted">finished P${csOrder(G).indexOf(o.team) + 1}, car ${carOvr(G, o.team).toFixed(1)}${o.poach ? ' · they want you to walk out on your team' : ''}</span></span><button class="sm" data-a="job" data-k="${o.team}">Accept</button></div>`; }).join('')}</div>` : ''}
+  ${!G.legends && G.pu[G.teams[G.me].pu].works !== G.me && G.teams[G.me].puEnd <= G.year ? `<div class="card" style="margin-top:16px;border-color:var(--warn)"><h3>Power unit deal needed</h3><p class="small">Your ${esc(G.pu[G.teams[G.me].pu].n)} contract has run out.</p>${engineView(G.teams[G.me])}</div>` : ''}
+  ${Object.values(G.staff).some(s => s.team === G.me && s.expired) ? `<div class="card" style="margin-top:16px;border-color:var(--warn)"><h3>Expiring staff contracts</h3>${Object.values(G.staff).filter(s => s.team === G.me && s.expired).map(s => `<div class="projrow"><span>${esc(s.n)} <span class="small muted">${ROLES[s.role].n}, rated ${s.r}</span></span><button class="sm" data-a="srenew" data-id="${s.id}">Renew</button></div>`).join('')}<p class="small muted">Anyone you don't renew leaves when the new season starts.</p></div>` : ''}
   <div class="card" style="margin-top:16px"><h3>Off-season</h3><p>Your line-up for ${esc(YL(G, G.year + 1))}: ${seats.map(id => DNm(id)).join(' and ') || 'empty'}${seats.length < 2 ? ` · <b style="color:var(--warn)">sign ${2 - seats.length} more in the Drivers tab, or the best free agent goes in the car</b>` : ''}.</p>
   <p class="small muted">Next year's car gets the gains you banked: aero +${G.teams[G.me].next.aero.toFixed(1)}, chassis +${G.teams[G.me].next.ch.toFixed(1)}.</p>
   <div class="opt"><button data-a="tab" data-k="drivers">Driver market</button>${G.legends ? '' : '<button data-a="tab" data-k="juniors">F2 and F3</button>'}<button class="go" data-a="newseason">Start ${esc(YL(G, G.year + 1))}</button></div></div>`;
 }
 function sackedView() {
-  const lowest = csOrder(G).slice().reverse().find(t => t !== G.me);
-  return `<div class="next"><h2>You have been sacked</h2><p>The ${esc(G.teams[G.me].name)} board has run out of patience.</p><p>${esc(G.teams[lowest].name)} have offered you their team principal job.</p>
-  <div class="opt"><button class="go" data-a="newjob">Join ${esc(G.teams[lowest].name)}</button><button data-a="newcareer">Start a new career</button></div></div>`;
+  const opts = csOrder(G).slice().reverse().filter(t => t !== G.me).slice(0, G.mgr.rep > 50 ? 3 : 2);
+  return `<div class="next"><h2>You have been sacked</h2><p>The ${esc(G.teams[G.me].name)} board has run out of patience. Your reputation drops.</p><p>A few teams at the back are willing to give you a chance:</p>
+  <div class="opt">${opts.map(t => `<button class="go" data-a="newjob" data-k="${t}">Join ${esc(G.teams[t].name)}</button>`).join('')}<button data-a="newcareer">Start a new career</button></div></div>`;
 }
 
 // ---------------- actions ----------------
@@ -462,8 +518,8 @@ const A = {
   newleg: d => { G = newLegends(d.k); tab = 'hq'; save(); render(); scrollTo(0, 0); },
   dpick: d => { draftPick(G, d.id); save(); render(); },
   newgame: d => { G = newGame(d.k); tab = 'hq'; save(); render(); scrollTo(0, 0); },
-  continue: () => { G = loadSave(); fixLive(); tab = 'hq'; render(); },
-  import: () => { try { const g = JSON.parse(decodeURIComponent(escape(atob($('imp').value.trim())))); if ((g.v || 1) < SAVE_VERSION) { toast('That code is from an older version of the game.'); return; } G = g; tab = 'hq'; save(); render(); } catch (e) { toast('That save code could not be read.'); } },
+  continue: () => { G = migrate(loadSave()); fixLive(); tab = 'hq'; save(); render(); },
+  import: () => { try { const g = JSON.parse(decodeURIComponent(escape(atob($('imp').value.trim())))); if ((g.v || 1) < 2) { toast('That code is from an older version of the game.'); return; } G = migrate(g); tab = 'hq'; save(); render(); } catch (e) { toast('That save code could not be read.'); } },
   startwk: () => { startWeekend(G); render(); scrollTo(0, 0); },
   plan: d => { G.wk.plans[d.id] = d.k; delete G.wk.rookie[d.id]; render(); },
   rookie: d => { if (G.wk.rookie[d.id] === d.k) delete G.wk.rookie[d.id]; else G.wk.rookie[d.id] = d.k; render(); },
@@ -490,7 +546,19 @@ const A = {
   proj: d => { const e = startProject(G, d.k, d.id, projNext); toast(e || 'Project started.'); save(); render(); },
   pnext: d => { projNext = d.k === '1'; render(); },
   focus: d => { G.focus = +d.k; G.teams[G.me].focus = G.focus; save(); render(); },
-  fac: d => { const e = upgradeFacility(G, d.k); toast(e || 'Facility upgraded.'); save(); render(); },
+  build: d => { const e = startBuild(G, d.k); toast(e || 'Construction started.'); save(); render(); },
+  ev: d => { resolveEvent(G, d.id, d.k); save(); render(); },
+  pu: d => { const e = signPU(G, d.k, +d.id); toast(e || 'Deal signed.'); save(); render(); },
+  mfr: d => { const e = approachMfr(G, d.k); toast(e || 'They are in!'); save(); render(); },
+  job: d => { acceptOffer(G, d.k); tab = 'hq'; save(); render(); scrollTo(0, 0); },
+  srole: d => { stRole = d.k; stSel = null; render(); },
+  ssel: d => { stSel = d.id; render(); scrollTo(0, document.querySelector('h3:nth-of-type(1)') ? 0 : 0); },
+  sunsel: () => { stSel = null; render(); },
+  ssal: d => { window._so.sal = +d.k; render(); },
+  syrs: d => { window._so.yrs = +d.k; render(); },
+  shire: () => { const o = window._so; const r = hireStaff(G, stSel, o.sal, o.yrs); toast(r.msg); if (r.ok) stSel = null; save(); render(); },
+  srenew: d => { const e = renewStaff(G, d.id); toast(e || 'Contract renewed.'); save(); render(); },
+  sfire: d => { confirmBox(`Release ${G.staff[d.id].n}? Remaining salary is partly paid off.`, () => { fireStaff(G, d.id); aiFillRole(G, G.me, G.staff[d.id] ? G.staff[d.id].role : 'TD'); save(); render(); }); },
   fit: d => { queueFit(G, d.id, d.k); save(); render(); },
   mkf: d => { mkFilter = d.k; render(); },
   sel: d => { mkSel = d.id; render(); },
@@ -503,7 +571,7 @@ const A = {
   acad: d => { const e = toggleAcademy(G, d.id); if (e) toast(e); save(); render(); },
   seasonend: () => { seasonEnd(G); tab = 'hq'; save(); render(); scrollTo(0, 0); },
   newseason: () => { newSeason(G); tab = 'hq'; save(); render(); scrollTo(0, 0); },
-  newjob: () => { takeNewJob(G); save(); render(); },
+  newjob: d => { takeNewJob(G, d.k); tab = 'hq'; save(); render(); },
   newcareer: () => { confirmBox('Start a new career? Your current save will be replaced.', () => { try { localStorage.removeItem(KEY); } catch (e) { } G = null; render(); scrollTo(0, 0); }); },
   copysave: () => { const t = $('exp'); navigator.clipboard && navigator.clipboard.writeText(t.value).then(() => toast('Save code copied.'), () => { t.select(); toast('Select the code and copy it.'); }); },
   ap: (d, el) => { G.autopause = el.checked; save(); },

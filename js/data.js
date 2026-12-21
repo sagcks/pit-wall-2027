@@ -23,7 +23,7 @@ const TEAMS0 = [
   { id: 'HAA', name: 'Haas', col: '#E6E6E6', pu: 'FER', aero: 78, ch: 77, rel: 83, pit: 3, tun: 2, sim: 2, fac: 2, rep: 48, exp: 8, strat: 75 },
   { id: 'AUD', name: 'Audi', col: '#9AA5B1', pu: 'AUD', aero: 78, ch: 77, rel: 80, pit: 3, tun: 4, sim: 4, fac: 4, rep: 66, exp: 8, strat: 72 },
   { id: 'WIL', name: 'Williams', col: '#64C4FF', pu: 'MER', aero: 75, ch: 76, rel: 82, pit: 4, tun: 3, sim: 3, fac: 3, rep: 60, exp: 8, strat: 79 },
-  { id: 'AST', name: 'Aston Martin', col: '#229971', pu: 'HON', aero: 76, ch: 77, rel: 78, pit: 4, tun: 5, sim: 4, fac: 5, rep: 70, exp: 9, dev: 1.3, strat: 76 },
+  { id: 'AST', name: 'Aston Martin', col: '#229971', pu: 'HON', aero: 74, ch: 75, rel: 76, pit: 4, tun: 5, sim: 4, fac: 5, rep: 70, exp: 9, strat: 76 },
   { id: 'CAD', name: 'Cadillac', col: '#D4AF37', pu: 'FER', aero: 72, ch: 73, rel: 80, pit: 3, tun: 3, sim: 3, fac: 3, rep: 54, exp: 10, strat: 70 }
 ];
 
@@ -182,3 +182,66 @@ const SUMMER = 12; // index of Hungary: market opens after it
 const FIRST = ['Luca', 'Mateo', 'Noah', 'Kai', 'Leo', 'Arjun', 'Hugo', 'Theo', 'Max', 'Oscar', 'Rafael', 'Yuto', 'Ethan', 'Diego', 'Felix', 'Aiden', 'Rohan', 'Pablo', 'Jonas', 'Elias', 'Tomas', 'Ivan', 'Sami', 'Nico', 'Matteo', 'Lorenzo', 'Joaquin', 'Ryo', 'Haruto', 'Callum', 'Finn', 'Lucas', 'Jaden', 'Andrea', 'Victor', 'Emil', 'Adrian', 'Kian', 'Santiago', 'Aarav'];
 const LAST = ['Moreau', 'Silva', 'Kowalski', 'Tanaka', 'Reyes', 'Lindqvist', 'Fischer', 'Rossi', 'Mehta', 'Carter', 'Novak', 'Bianchi', 'Okafor', 'Haddad', 'Dubois', 'Larsen', 'Sato', 'Ortega', 'Kapoor', 'Walsh', 'Petrov', 'Costa', 'Brandt', 'Ferreira', 'Marchetti', 'Vasquez', 'Nakajima', 'Hughes', 'Bergstrom', 'Andersen', 'Lemaire', 'Romano', 'Iyer', 'Kim', 'Zhou', 'Mendes', 'Keller', 'Van Dijk', 'Nowak', 'Sorensen'];
 const NATS = ['ITA', 'BRA', 'GBR', 'FRA', 'IND', 'JPN', 'ESP', 'GER', 'USA', 'NED', 'AUS', 'MEX', 'SWE', 'POL', 'CHN', 'ARG', 'NOR', 'DEN', 'BEL', 'NZL'];
+
+// ---------------- people ----------------
+// Staff roles. Ratings and ages are my estimates.
+const ROLES = {
+  TD: { n: 'Technical director', d: 'Runs the whole car programme. Multiplies every development project and shapes new-regulation concepts.' },
+  AERO: { n: 'Head of aerodynamics', d: 'Aero development and wind tunnel correlation.' },
+  ENG: { n: 'Head of engineering', d: 'Chassis, reliability, and how fast setups come together at the track.' },
+  STRAT: { n: 'Head of strategy', d: 'Race strategy calls and how quickly the pit wall reacts.' },
+  SPORT: { n: 'Sporting director', d: 'Pit crew, operations and staying out of trouble with the stewards.' }
+};
+// id, name, role, team (null = free), rating, age, nationality
+const STAFF0 = [
+  ['S01', 'James Allison', 'TD', 'MER', 92, 59, 'GBR'], ['S02', 'Jarrod Murphy', 'AERO', 'MER', 86, 48, 'GBR'], ['S03', 'Andrew Shovlin', 'ENG', 'MER', 85, 53, 'GBR'], ['S04', 'Ron Meadows', 'SPORT', 'MER', 88, 62, 'GBR'],
+  ['S05', 'Loic Serra', 'TD', 'FER', 86, 53, 'FRA'], ['S06', 'Diego Tondi', 'AERO', 'FER', 82, 47, 'ITA'], ['S07', 'Matteo Togninalli', 'ENG', 'FER', 80, 45, 'ITA'], ['S08', 'Ravin Jain', 'STRAT', 'FER', 76, 34, 'GBR'], ['S09', 'Diego Ioverno', 'SPORT', 'FER', 82, 55, 'ITA'],
+  ['S10', 'Pierre Wache', 'TD', 'RBR', 88, 51, 'FRA'], ['S11', 'Enrico Balbo', 'AERO', 'RBR', 84, 48, 'ITA'], ['S12', 'Gianpiero Lambiase', 'ENG', 'RBR', 87, 46, 'GBR'], ['S13', 'Hannah Schmitz', 'STRAT', 'RBR', 90, 40, 'GBR'], ['S14', 'Stephen Knowles', 'SPORT', 'RBR', 78, 45, 'GBR'],
+  ['S15', 'Rob Marshall', 'TD', 'MCL', 89, 61, 'GBR'], ['S16', 'Peter Prodromou', 'AERO', 'MCL', 90, 61, 'GBR'], ['S17', 'Neil Houldey', 'ENG', 'MCL', 86, 50, 'GBR'], ['S18', 'Randeep Singh', 'STRAT', 'MCL', 84, 41, 'GBR'], ['S19', 'Will Courtenay', 'SPORT', 'MCL', 88, 48, 'GBR'],
+  ['S20', 'Dan Fallows', 'TD', 'RB', 82, 52, 'GBR'], ['S21', 'Tim Goss', 'ENG', 'RB', 80, 63, 'GBR'], ['S22', 'Marco Perrone', 'SPORT', 'RB', 76, 46, 'ITA'],
+  ['S23', 'David Sanchez', 'TD', 'ALP', 80, 50, 'FRA'], ['S24', 'David Wheater', 'AERO', 'ALP', 76, 51, 'GBR'], ['S25', 'Joe Burnell', 'ENG', 'ALP', 77, 50, 'GBR'],
+  ['S26', 'Andrea De Zordo', 'TD', 'HAA', 77, 50, 'ITA'],
+  ['S27', 'James Key', 'TD', 'AUD', 82, 54, 'GBR'],
+  ['S28', 'Pat Fry', 'TD', 'WIL', 84, 63, 'GBR'], ['S29', 'Sven Smeets', 'SPORT', 'WIL', 80, 58, 'BEL'],
+  ['S30', 'Enrico Cardile', 'TD', 'AST', 83, 51, 'ITA'], ['S31', 'Adrian Newey', 'AERO', 'AST', 99, 68, 'GBR'], ['S32', 'Bob Bell', 'ENG', 'AST', 82, 68, 'GBR'],
+  ['S33', 'Nick Chester', 'TD', 'CAD', 79, 56, 'GBR'], ['S34', 'Eric Blandin', 'AERO', 'CAD', 80, 50, 'FRA'], ['S35', 'Tim Lean', 'ENG', 'CAD', 76, 48, 'GBR'],
+  ['S36', 'Pat Symonds', 'TD', null, 84, 73, 'GBR'], ['S37', 'Marc Hynes', 'SPORT', null, 75, 46, 'GBR']
+];
+// team principals: id, name, team (null = free), rating, age, nationality
+const TP0 = [
+  ['T01', 'Toto Wolff', 'MER', 92, 55, 'AUT'], ['T02', 'Laurent Mekies', 'RBR', 84, 50, 'FRA'], ['T03', 'Andrea Stella', 'MCL', 90, 55, 'ITA'],
+  ['T04', 'Alan Permane', 'RB', 78, 60, 'GBR'], ['T05', 'Flavio Briatore', 'ALP', 75, 77, 'ITA'], ['T06', 'Ayao Komatsu', 'HAA', 80, 51, 'JPN'],
+  ['T07', 'Mattia Binotto', 'AUD', 79, 57, 'ITA'], ['T08', 'James Vowles', 'WIL', 83, 48, 'GBR'], ['T09', 'Jonathan Wheatley', 'AST', 80, 59, 'GBR'],
+  ['T10', 'Marcin Budkowski', 'CAD', 76, 49, 'POL'],
+  ['T11', 'Christian Horner', null, 88, 53, 'GBR'], ['T12', 'Andreas Seidl', null, 80, 51, 'GER'], ['T13', 'Guenther Steiner', null, 74, 61, 'ITA'],
+  ['T14', 'Otmar Szafnauer', null, 74, 62, 'USA'], ['T15', 'Oliver Oakes', null, 70, 39, 'GBR'], ['T16', 'Graeme Lowdon', null, 68, 61, 'GBR'], ['T17', 'Mike Krack', null, 72, 54, 'LUX']
+];
+// development money the owners actually fund each season ($M, the cap allows 45)
+const TEAM_BUDGET = { MER: 45, FER: 45, RBR: 45, MCL: 45, RB: 40, ALP: 41, HAA: 33, AUD: 44, WIL: 42, AST: 45, CAD: 40 };
+
+// ---------------- engines ----------------
+// 2030: new 2.1-litre turbo V8 rules. GM (Cadillac) arrives with them.
+const PU_STRENGTH = { MER: 3, FER: 3, RBF: 2, HON: 3, AUD: 2, GM: 1 };
+// Manufacturers outside F1 that a team can try to bring in for a future rules cycle (gameplay scenario, not real announcements)
+const MFR_POOL = [
+  { id: 'TOY', n: 'Toyota', str: 3, interest: .5 }, { id: 'HYU', n: 'Hyundai', str: 2, interest: .35 },
+  { id: 'POR', n: 'Porsche', str: 3, interest: .3 }, { id: 'BMW', n: 'BMW', str: 2, interest: .25 },
+  { id: 'COS', n: 'Cosworth', str: 1, interest: .6 }
+];
+
+// ---------------- calendar rotation ----------------
+// Venues that can take a rotating slot. Same fields as TRACKS.
+const POOL = [
+  ['Barcelona-Catalunya', 'Barcelona', 'CAT', 66, 78, 22, 1.15, .35, .5, .1, 1, 0, 0, 'es-1991', 1, 40],
+  ['Netherlands', 'Zandvoort', 'NED', 72, 72, 20, 1, .35, .45, .3, 1, 0, 0, 'nl-1948', 2, 30],
+  ['Emilia-Romagna', 'Imola', 'IMO', 63, 77, 24, .95, .3, .5, .25, 1.2, 0, 0, 'it-1953', 2, 32],
+  ['Germany', 'Hockenheim', 'GER', 67, 74, 21, 1, .6, .7, .25, 1, 0, 0, 'de-1932', 2, 40],
+  ['Eifel', 'Nurburgring', 'EIF', 60, 90, 22, 1, .55, .55, .35, 1, 0, 0, 'de-1927', 2, 24],
+  ['France', 'Paul Ricard', 'FRA', 53, 92, 23, 1.1, .55, .7, .05, 1, 0, 0, 'fr-1969', 2, 42],
+  ['South Africa', 'Kyalami', 'RSA', 72, 78, 22, 1.05, .55, .6, .05, 1, 0, 0, 'za-1961', 2, 34],
+  ['Argentina', 'Buenos Aires', 'ARG', 72, 82, 22, 1, .45, .5, .15, 1, 0, 0, 'ar-1952', 2, 36],
+  ['Malaysia', 'Sepang', 'MAL', 56, 96, 22, 1.2, .6, .5, .5, 1, 0, 0, 'my-1999', 1, 48],
+  ['Tuscany', 'Mugello', 'MUG', 59, 78, 23, 1.15, .3, .45, .1, 1.3, 0, 0, 'it-1914', 1, 40]
+].map(mkTrack);
+// rotating slots in the base calendar: index in TRACKS, venue, contract runs until
+const ROT0 = { 8: { cc: 'POR', until: 2028 }, 11: { cc: 'BEL', until: 2027 }, 16: { cc: 'TUR', until: 2031 } };

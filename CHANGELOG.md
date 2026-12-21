@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.0 - 2026-12-21
+
+The long game. Progress is slower and every season carries more weight.
+
+### Added
+- Staff: technical director, head of aerodynamics, head of engineering, head of strategy and sporting director at every team, with real names for 2027. Hiring, gardening leave, contract renewals, retirements and new staff every year
+- Team principals for every team (Ferrari start 2027 looking for one). AI sackings, appointments, and job offers to you based on your reputation
+- Facility construction that takes seasons instead of an instant upgrade
+- Owner-funded development budgets that differ by team
+- Regulations: small rule changes every winter, FIA technical directives, and a full reset every four years starting with the 2030 V8 era
+- Engine supply: contracts with end dates, renewal risk, the 2030 two-team supply limit, ADUO catch-up upgrades, Cadillac's GM engine from 2030, and talks with new manufacturers
+- Rotating calendar (Spa and Barcelona alternate, Portimão 2027-28, Istanbul, then other venues rotate in) and six random sprint weekends each year
+- Pressure events: board ultimatums, staff poaching, driver demands, owner money worries, sponsor threats, protests
+- Track maps for Nürburgring, Mugello and Magny-Cours
+
+### Changed
+- Development gains are much smaller and less reliable. Annual convergence of the field is slower
+- The car matters more and the driver less: a great driver in a bad car scores a handful of points, not 30
+- Strategy quality and pit stops now come from your staff
+- Sacked? Choose from the teams willing to take you
+
+
 ## 0.3.0 - 2026-12-20
 
 Big realism pass. Old saves don't carry over.
