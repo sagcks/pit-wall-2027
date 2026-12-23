@@ -248,7 +248,8 @@ function acceptOffer(G, tid) {
   const old = G.me; const oldT = G.teams[old];
   G.me = tid; G.mgr.teams.push(tid); oldT.vacant = 1; G.offers = [];
   const p = teamTP(G, tid); if (p) { p.team = null; p.away = 1; }
-  G.conf = 60; G.projects = []; G.builds = []; G.fit = {}; G.academy = []; G.events = []; G.ult = null; G.focus = 0;
+  if (G.acad) { G.acad[fam(old)] = G.academy; G.academy = G.acad[fam(tid)] || []; delete G.acad[fam(tid)]; } else G.academy = [];
+  G.conf = 60; G.projects = []; G.builds = []; G.fit = {}; G.events = []; G.ult = null; G.focus = 0;
   G.devLeft = Math.min(G.devLeft, TEAM_BUDGET[tid] || 40);
   G.teams[tid].exp = Math.max(1, Math.min(10, (G.lastRank[tid] || 8) - (G.lastRank[tid] > 1 ? 1 : 0)));
   fillVacantTPs(G);
@@ -322,6 +323,7 @@ function resolveEvent(G, id, k) {
     if (k === 'no') { d.mor = clamp(d.mor - 8, 10, 100); if (Math.random() < .4) { d.wantsOut = 1; news(G, `${d.n} is said to be looking at options elsewhere.`, 'bad'); } }
     if (k === 'later') { d.mor = clamp(d.mor + 6, 10, 100); d.promise = G.year; }
   }
+  if (e.k === 'rbcall') { if (k === 'yes') swapDrivers(G, e.down, e.up, 'mid'); else { G.conf = clamp(G.conf - 15, 0, 100); news(G, 'You refuse Red Bull. The owners are not impressed.', 'bad'); } }
   if (e.k === 'cash') { if (k === 'loan') { T.cash += 20; G.conf = clamp(G.conf - 8, 0, 100); } else { G.devLeft -= 6; } }
   if (e.k === 'protest') {
     const p = e.p;
@@ -341,8 +343,10 @@ function initWorld(G) {
 }
 // bring a 0.3 save forward
 function migrate(G) {
-  if ((G.v || 1) >= 3) return G;
+  if (Array.isArray(G.cal) && typeof G.cal[0] === 'string') G.cal = G.cal.map(c => Object.assign({}, trackByCC(c.replace('*', '')), { sp: c.endsWith('*') ? 1 : 0 }));
+  if ((G.v || 1) >= 3) { if (!G.acad && !G.legends) { G.acad = {}; Object.keys(G.teams).forEach(t => { if (fam(t) !== fam(G.me)) G.acad[fam(t)] = G.acad[fam(t)] || []; }); for (let i = 0; i < 8; i++) newProspect(G); } return G; }
   if (!G.cal && !G.legends) G.cal = TRACKS.map(t => Object.assign({}, t));
   initWorld(G);
+  if (!G.acad && !G.legends) { G.acad = {}; Object.keys(G.teams).forEach(t => { if (fam(t) !== fam(G.me)) G.acad[fam(t)] = G.acad[fam(t)] || []; }); for (let i = 0; i < 8; i++) newProspect(G); }
   G.v = 3; return G;
 }

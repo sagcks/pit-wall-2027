@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.0 - 2026-12-23
+
+### Added
+- Driver profiles: click any name for attributes, contract, super licence status, this season, career totals and season-by-season history (F1 and juniors)
+- Real career stats up to the end of 2026 for every driver on the 2027 grid, carried forward from there
+- Stats tab: season table for every driver, all-time table with retired drivers, title race chart for drivers and constructors
+- Academy tab replaces the F2/F3 tab: development focus, mentors, round reports, funded seats, up to 6 drivers
+- Scouting of karting, F4 and regional prospects; rival academies
+- Super licence points. Drivers without 40 can't race in F1
+- Simulate weekend button, for when you just want the result
+- Keys 0-4 set race speed, and the game remembers your last speed
+- News filters
+- Save file download and load
+
+### Changed
+- Racing Bulls works as Red Bull's junior team: young drivers only, four seasons at most, promotions and demotions between the two teams including mid-season swaps
+- AI teams sign drivers more sensibly: top teams want top drivers, older drivers get shorter deals, teams prefer their own juniors
+- Save codes are compressed and trimmed, roughly a third of the old length or less
+
+
 ## 0.4.0 - 2026-12-21
 
 The long game. Progress is slower and every season carries more weight.

@@ -13,7 +13,7 @@ const ctx = { console, Math, Date, JSON };
 vm.createContext(ctx);
 vm.runInContext(src + `
 this.api = { newGame, newLegends, draftPick, drvRating, startWeekend, runPractice, runQuali, newRace, raceLap, battleCalls, answerBattle,
-  simRaceFast, applyResult, postRace, seasonEnd, newSeason, csOrder, dsOrder, NR, startProject, jrOrder, COMP_KEYS, TRACK_MAPS, CAL, offer, toggleAcademy, carOvr, carRank, resolveEvent, acceptOffer, teamTP, skill, isMajor };`, ctx);
+  simRaceFast, applyResult, postRace, seasonEnd, newSeason, csOrder, dsOrder, NR, startProject, jrOrder, COMP_KEYS, TRACK_MAPS, CAL, offer, toggleAcademy, carOvr, carRank, resolveEvent, acceptOffer, teamTP, skill, isMajor, eligible, slp, simWeekend, scout, fundSeat };`, ctx);
 const A = ctx.api;
 
 let failures = 0;
@@ -68,10 +68,17 @@ function season(G, label) {
   if (!G.legends) console.log(`   ${G.year} ${A.isMajor(G.year) ? 'NEW RULES' : 'rules'}: ${G.rules.list.join('; ')} | sprints: ${G.cal.filter(t => t.sp).map(t => t.cc).join(' ')} | rotation: ${G.cal[8].cc} ${G.cal[11].cc} ${G.cal[16].cc}`);
   console.log('   car order: ' + A.carRank(G).map(t => t + ' ' + A.carOvr(G, t).toFixed(1)).join(', ') + ' | PU: ' + Object.keys(G.pu).map(k => k + ' ' + G.pu[k].r.toFixed(1) + '[' + Object.values(G.teams).filter(t => t.pu === k).map(t => t.id).join('/') + ']').join(' '));
   if (G.sacked) { console.log('   (sacked - taking a new job)'); }
+  if (!G.legends && G.teams.RB && G.me !== 'RB') {
+    G.teams.RB.d.forEach(id => { const d = G.drivers[id]; check(d.age <= 27, `${label}: ${d.n} (${d.age}) is at Racing Bulls`); check((d.rbY || 0) < 4, `${label}: ${d.n} kept at Racing Bulls after ${d.rbY} seasons`); });
+    console.log('   Racing Bulls: ' + G.teams.RB.d.map(id => G.drivers[id].n + ' ' + G.drivers[id].age).join(', ') + ' | Red Bull: ' + G.teams.RBR.d.map(id => G.drivers[id].n).join(', '));
+    console.log('   academies: ' + Object.keys(G.acad).map(f => f + ' ' + G.acad[f].length).join(' ') + ' | mine ' + G.academy.length + ' | prospects ' + Object.values(G.drivers).filter(d => d.pros).length);
+    Object.values(G.teams).forEach(t => t.d.forEach(id => check(A.eligible(G, G.drivers[id]), `${label}: ${G.drivers[id].n} races without a super licence`)));
+  }
   Object.values(G.teams).forEach(t => check(t.d.length === 2, `${label}: ${t.name} has ${t.d.length} drivers`));
   if (G.jr) ['F2', 'F3'].forEach(s => Object.values(G.jr[s].teams).forEach(t => check(t.d.length === (s === 'F2' ? 2 : 3), `${label}: ${s} ${t.n} has ${t.d.length}`)));
 }
 
+const rbSeen = {};
 console.log('2027 mode');
 const G = A.newGame('MCL');
 season(G, 'Season 1');
@@ -79,6 +86,9 @@ season(G, 'Season 2');
 season(G, 'Season 3');
 season(G, 'Season 4');
 season(G, 'Season 5');
+const ham = G.drivers.HAM; console.log('   Hamilton career:', JSON.stringify(ham && ham.st), 'seasons', ham && ham.hist.length);
+const champ = Object.values(G.drivers).sort((a, b) => (b.st ? b.st.titles : 0) - (a.st ? a.st.titles : 0))[0]; console.log('   most titles:', champ.n, champ.st.titles, '| retired logged:', (G.retired || []).length);
+check(Object.values(G.drivers).some(d => d.jh && d.jh.length), 'junior history recorded');
 console.log('   F1 grid now:', Object.values(G.teams).map(t => t.d.map(id => G.drivers[id].n.split(' ').pop()).join('/')).join(' | '));
 
 console.log('Legends mode');

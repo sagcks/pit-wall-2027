@@ -37,11 +37,22 @@ No frameworks, no build step, no backend. Just HTML, CSS and plain JavaScript.
 - Power unit and gearbox allocations: 4 ICE, 4 turbo, 4 exhaust, 3 MGU-K, 3 energy store, 3 control electronics, 4 gearboxes. Worn parts lose power and fail more often. Over the limit means 10 places the first time, 5 after that. You can take tactical penalties
 - Facilities, sponsor targets, media questions, board confidence
 
-**F2 and F3**
+**F2, F3 and the academy**
 - The real 2026 F2 and F3 drivers, with 2027 grids projected from the final standings
-- Both series race alongside F1 (feature race, reversed-grid sprint, pole points). View only
-- Drivers develop toward their potential, the best move up, and new rookies enter F3 every year
-- Sign up to 4 juniors to your academy, run them in FP1, and sign them for F1
+- Both series race alongside F1 (feature race, reversed-grid sprint, pole points). You don't race them, you follow them
+- Super licence points: 40 over three seasons or no F1 seat, for anyone (F2 champion 40, F3 champion 30, FP1 outings 1 each)
+- Academy of up to 6 drivers: give each a development focus, pair him with one of your race drivers as a mentor, get a report after every round, buy him a better F2/F3 seat in the off-season
+- Scouting: karting, F4 and regional prospects aged 14-16 show only an estimated potential until you pay to have them watched. Signed prospects get first call on F3 seats
+- Every team has its own academy and fights you for prospects. Starting academy members are assigned randomly at the start of a career, so they won't match real life exactly
+
+**Red Bull and Racing Bulls**
+- Racing Bulls is Red Bull's junior team. It only takes young drivers, nobody stays there more than four seasons, and Red Bull pulls the best one up when its own driver struggles, sometimes in the middle of a season
+- Run Red Bull and you can swap drivers between the two teams yourself. Run Racing Bulls and Red Bull will come asking for your star
+
+**Stats**
+- Click any driver anywhere for his profile: attributes, contract, super licence, this season, career totals and every season he's raced, F1 and juniors
+- Career totals start from each driver's real record up to the end of 2026 and keep adding up
+- Stats tab: sortable season table for the whole grid (points, wins, podiums, poles, fastest laps, DNFs, average finish, qualifying head-to-head), an all-time table including retired drivers, and a title race chart
 
 **People**
 - Real technical directors, aero chiefs, heads of engineering, strategists and sporting directors at every team (James Allison, Adrian Newey, Hannah Schmitz, Pierre Waché...), plus new staff coming through every year
@@ -123,7 +134,7 @@ python3 tools/build_tracks.py f1-circuits.geojson
 
 ## Saves
 
-Progress is stored in `localStorage`, so it lives in the browser you play in. The Settings tab gives you a code you can paste into another browser to carry a career over. Saves from 0.3 carry over to 0.4. Saves from 0.2 and earlier don't load.
+Progress is stored in `localStorage`, so it lives in the browser you play in. The Settings tab gives you a save code (compressed, a few times shorter than before) or a save file you can download and load in another browser. Old codes from 0.4 still load. Saves from 0.3 onwards carry over. Saves from 0.2 and earlier don't load.
 
 ## Notes
 

@@ -1,6 +1,6 @@
 {
   "name": "pit-wall-2027",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "F1 team boss game in the browser. Real 2027 grid, live races, car development, driver market, Legends mode.",
   "private": true,
   "scripts": {

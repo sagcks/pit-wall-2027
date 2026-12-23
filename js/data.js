@@ -245,3 +245,16 @@ const POOL = [
 ].map(mkTrack);
 // rotating slots in the base calendar: index in TRACKS, venue, contract runs until
 const ROT0 = { 8: { cc: 'POR', until: 2028 }, 11: { cc: 'BEL', until: 2027 }, 16: { cc: 'TUR', until: 2031 } };
+
+// Real career totals up to the end of 2026: titles, starts, poles, wins, podiums, fastest laps, points
+const CAREER0 = {
+  ANT: [1, 47, 7, 10, 21, 12, 592], RUS: [0, 175, 13, 8, 33, 13, 1327], HAM: [7, 403, 105, 106, 209, 70, 5301.5], LEC: [0, 194, 27, 9, 56, 15, 1934],
+  VER: [4, 256, 51, 76, 141, 39, 3785.5], HAD: [0, 43, 1, 0, 4, 0, 181], NOR: [1, 174, 20, 14, 51, 20, 1714], PIA: [0, 91, 6, 9, 31, 9, 999],
+  LAW: [0, 58, 0, 0, 0, 1, 135], LIN: [0, 22, 0, 0, 0, 0, 38], GAS: [0, 200, 1, 1, 5, 3, 512], COL: [0, 49, 0, 0, 0, 0, 40],
+  BEA: [0, 50, 0, 0, 0, 0, 72], CAM: [0, 4, 0, 0, 0, 0, 0], HUL: [0, 272, 1, 0, 1, 2, 636], BOR: [0, 46, 0, 0, 0, 0, 34],
+  SAI: [0, 252, 6, 4, 29, 4, 1347.5], ALB: [0, 149, 0, 0, 2, 1, 318], ALO: [2, 448, 22, 32, 106, 26, 2400], STR: [0, 212, 1, 0, 3, 0, 325],
+  PER: [0, 304, 3, 6, 39, 12, 1638], BOT: [0, 268, 20, 10, 67, 19, 1797], OCO: [0, 198, 0, 1, 4, 1, 490], TSU: [0, 114, 0, 0, 0, 1, 125],
+  DOO: [0, 7, 0, 0, 0, 0, 0], SCH: [0, 43, 0, 0, 0, 0, 12]
+};
+// FIA super licence points by championship position
+const SL_F2 = [40, 40, 40, 30, 20, 10, 8, 6, 4, 3], SL_F3 = [30, 25, 20, 15, 12, 9, 7, 5, 3, 2];

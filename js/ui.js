@@ -1,12 +1,12 @@
 // Pit Wall 2027 - all screens and input handling.
 {
 const KEY = 'pitwall2027_save_v1';
-let G = null, stRole = 'TD', stSel = null, tmode = 'real', tab = 'hq', RS = null, toastT = null, mkFilter = 'all', mkSel = null, jrTab = 'F2', projNext = false;
+let G = null, nf = 'all', sv = 'season', sSort = 'pts', stRole = 'TD', stSel = null, tmode = 'real', tab = 'hq', RS = null, toastT = null, mkFilter = 'all', mkSel = null, jrTab = 'F2', projNext = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const M = x => (x < 0 ? '-' : '') + '$' + Math.abs(x).toFixed(1) + 'M';
 const D = id => G.drivers[id];
-const DNm = id => D(id) ? esc(D(id).n) : '—';
+const DNm = id => D(id) ? `<a class="dl" data-a="drv" data-id="${esc(id)}">${esc(D(id).n)}</a>` : '—';
 const SN = id => D(id) ? esc(surname(D(id).n)) : '—';
 const code = id => { const d = D(id); if (!d) return '—'; if (d.code) return d.code; return d.id.length === 3 ? d.id : surname(d.n).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(); };
 const TC = t => G.teams[t] ? G.teams[t].col : '#666';
@@ -17,13 +17,46 @@ const fmtGap = (g, base) => g >= base ? `+${Math.floor(g / base)} lap${g >= 2 * 
 const fmtLap = t => { if (!isFinite(t)) return 'No time'; const m = Math.floor(t / 60); return m + ':' + (t - m * 60).toFixed(3).padStart(6, '0'); };
 const pct = x => Math.round(x * 100) + '%';
 function toast(s) { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); } t.textContent = s; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 3500); }
+// ---- save codes: trimmed, deflated, base64url ----
+function slim(g) {
+  const o = JSON.parse(JSON.stringify(g));
+  o.news = (o.news || []).slice(0, 30); o.capLog = (o.capLog || []).slice(-10);
+  if (o.wk && !['live', 'sres', 'rres'].includes(o.wk.step)) o.race = null;
+  if (o.race && o.race.log) o.race.log = o.race.log.slice(-30);
+  if (o.wk && o.wk.fpRes) o.wk.fpRes = o.wk.fpRes.slice(-1);
+  ['F2', 'F3'].forEach(s => { if (o.jr && o.jr[s]) o.jr[s].res = o.jr[s].res.slice(-1); });
+  Object.values(o.drivers || {}).forEach(d => { if (d.rep) d.rep = d.rep.slice(-4); });
+  if (Array.isArray(o.res)) o.res = o.res.map((r, i) => !r || i >= o.round - 1 ? r : { R: r.R && { kind: 'R', order: r.R.order, dnf: r.R.dnf } });
+  Object.values(o.comp || {}).forEach(c => Object.values(c).forEach(p => { if (p && typeof p.w === 'number') p.w = Math.round(p.w * 1000) / 1000; }));
+  if (Array.isArray(o.cal) && !o.legends) o.cal = o.cal.map(t => t.cc + (t.sp ? '*' : ''));
+  return o;
+}
+const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+async function streamBytes(stream) { return new Uint8Array(await new Response(stream).arrayBuffer()); }
+async function saveCode(g) {
+  const raw = new TextEncoder().encode(JSON.stringify(slim(g), (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v));
+  if (typeof CompressionStream === 'undefined') return 'PW0.' + b64u(raw);
+  return 'PW4.' + b64u(await streamBytes(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))));
+}
+async function readCode(code) {
+  code = code.replace(/\s+/g, '');
+  if (code.startsWith('PW4.')) return JSON.parse(new TextDecoder().decode(await streamBytes(new Blob([unb64u(code.slice(4))]).stream().pipeThrough(new DecompressionStream('deflate-raw')))));
+  if (code.startsWith('PW0.')) return JSON.parse(new TextDecoder().decode(unb64u(code.slice(4))));
+  if (code.startsWith('{')) return JSON.parse(code);
+  return JSON.parse(decodeURIComponent(escape(atob(code)))); // codes from 0.4 and earlier
+}
+async function loadCode(code) {
+  try { const g = await readCode(code); if ((g.v || 1) < 2) { toast('That code is from an older version of the game.'); return; } G = migrate(g); fixLive(); tab = 'hq'; save(); render(); toast('Save loaded.'); }
+  catch (e) { toast('That save could not be read.'); }
+}
 function save() { if (!G) return; try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { } }
 function loadSave() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function setTeamColour() { document.documentElement.style.setProperty('--tc', G ? TC(G.me) : '#e10600'); }
 function trackSvg(tr, cls) { const d = TRACK_MAPS[tr.map] || ''; const m = d.match(/^M(\d+) (\d+)/); return `<svg class="${cls || 'tmap'}" viewBox="0 0 600 340" aria-label="${esc(tr.c)} layout"><path d="${d}" fill="none" stroke="#3a3a4c" stroke-width="16" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--tc)" stroke-width="3" stroke-linejoin="round"/>${m ? `<circle cx="${m[1]}" cy="${m[2]}" r="7" fill="#fff"/>` : ''}</svg>`; }
 
 // ---------------- top bar ----------------
-function tabs() { const t = [['hq', 'Paddock'], ['factory', 'Factory'], ['garage', 'Garage'], ['staff', 'Staff'], ['drivers', 'Drivers']]; if (!G.legends) t.push(['juniors', 'F2 and F3']); return t.concat([['standings', 'Standings'], ['calendar', 'Calendar'], ['news', 'News'], ['records', 'Records'], ['save', 'Settings']]); }
+function tabs() { const t = [['hq', 'Paddock'], ['factory', 'Factory'], ['garage', 'Garage'], ['staff', 'Staff'], ['drivers', 'Drivers']]; if (!G.legends) t.push(['juniors', 'Academy']); return t.concat([['standings', 'Standings'], ['stats', 'Stats'], ['calendar', 'Calendar'], ['news', 'News'], ['records', 'Records'], ['save', 'Settings']]); }
 function renderTop() {
   const top = $('top'); if (!G) { top.hidden = true; return; } top.hidden = false;
   const T = G.teams[G.me]; const inWk = !!G.wk;
@@ -41,7 +74,8 @@ function render() {
   if (G.sacked) { m.innerHTML = sackedView(); return; }
   if (G.wk) { m.innerHTML = weekendView(); if (G.wk.step === 'live') startLive(); return; }
   if (G.phase === 'off' && tab === 'hq') { m.innerHTML = offView(); return; }
-  m.innerHTML = ({ hq: hqView, staff: staffView, factory: factoryView, garage: garageView, drivers: driversView, juniors: juniorsView, standings: standingsView, calendar: calendarView, news: newsView, records: recordsView, save: saveView })[tab]();
+  m.innerHTML = ({ hq: hqView, staff: staffView, factory: factoryView, garage: garageView, drivers: driversView, juniors: juniorsView, standings: standingsView, stats: statsView, calendar: calendarView, news: newsView, records: recordsView, save: saveView })[tab]();
+  if (tab === 'save' && $('exp')) saveCode(G).then(c => { if ($('exp')) { $('exp').value = c; $('explen').textContent = `${c.length.toLocaleString()} characters (was ${JSON.stringify(G).length.toLocaleString()} in the old format).`; } });
 }
 
 // ---------------- title ----------------
@@ -63,7 +97,7 @@ function titleView() {
    <div class="lv"><span>Board target P${t.exp}</span><span>${DIFF(t)}</span></div></button>`;
     }).join('')}</div>`;
   }
-  html += `<div class="card" style="margin-top:18px"><h3>Import a save</h3><textarea id="imp" placeholder="Paste a save code"></textarea><p><button data-a="import">Load save code</button></p></div>`;
+  html += `<div class="card" style="margin-top:18px"><h3>Import a save</h3><textarea id="imp" placeholder="Paste a save code"></textarea><p class="opt"><button data-a="import">Load save code</button><label class="btn">Load save file<input type="file" id="impf" accept=".pitwall,.txt,.json" hidden></label></p></div>`;
   return html;
 }
 function legendsPick() {
@@ -120,7 +154,7 @@ function hqView() {
   ${G.rules && G.rules.list.length && G.round < 3 ? `<p class="small"><span class="tag">${G.rules.major ? 'New regulations' : 'Rule changes'}</span>${esc(G.rules.list.join(' · '))}</p>` : ''}
   ${G.obj ? `<p style="margin-top:14px"><span class="tag y">Sponsor bonus ${M(G.obj.bonus)}</span>${esc(G.obj.txt)}</p>` : ''}
   ${alerts.length ? `<div class="alert">${alerts.map(a => `<p>${a}</p>`).join('')}<button class="sm" data-a="tab" data-k="garage">Garage</button></div>` : ''}
-  <button class="go" style="margin-top:8px;min-width:200px" data-a="startwk">Go to ${tr.n}</button></div>
+  <div class="opt" style="margin-top:8px"><button class="go" style="min-width:200px" data-a="startwk">Go to ${tr.n}</button><button data-a="simwk" title="Runs practice, qualifying and the races with default calls and the engineer on strategy">Simulate weekend</button></div></div>
   <h3 style="margin-top:20px">Your drivers</h3><div class="grid">${T.d.map(driverCard).join('')}</div></div>
   <div>${last}<div class="card" style="margin-top:${last ? '16px' : '0'}"><h3>Car pace at ${tr.n}</h3><p class="muted small">On paper. Setup work in practice and tyre management decide the rest.</p>
   ${carRank(G).sort((a, b) => carOvr(G, b, tr) - carOvr(G, a, tr)).map(t => { const o = carOvr(G, t, tr); return `<div class="stat" style="grid-template-columns:8em minmax(0,1fr) 3em${t === G.me ? ';font-weight:700' : ''}"><span>${sw(t)}${esc(G.teams[t].name)}</span>${bar((o - 70) * 3.3, TC(t))}<span>${o.toFixed(1)}</span></div>`; }).join('')}</div>
@@ -136,7 +170,7 @@ function stepsBar(W) {
 }
 function weekendView() {
   const W = G.wk; const tr = W.tr;
-  const head = `<div class="wkhead"><div><h2>${tr.n} GP <span class="muted" style="font-size:.55em">${tr.c} · ${W.temp}°C track</span></h2>${stepsBar(W)}</div>${W.step === 'live' ? '' : trackSvg(tr, 'tmap sm')}</div>`;
+  const head = `${['live', 'sres', 'rres'].includes(W.step) ? '' : '<div style="float:right"><button class="sm" data-a="simwk">Simulate rest of weekend</button></div>'}<div class="wkhead"><div><h2>${tr.n} GP <span class="muted" style="font-size:.55em">${tr.c} · ${W.temp}°C track</span></h2>${stepsBar(W)}</div>${W.step === 'live' ? '' : trackSvg(tr, 'tmap sm')}</div>`;
   const f = { practice: practiceV, sq: () => qualiV('SQ'), q: () => qualiV('Q'), sprep: () => prepV('S'), rprep: () => prepV('R'), live: liveV, sres: () => resV('S'), rres: () => resV('R') }[W.step];
   return head + f(W);
 }
@@ -230,7 +264,7 @@ function liveV() {
 function startLive() {
   if (RS && RS.R === G.race) { drawLive(); return; }
   if (RS) cancelAnimationFrame(RS.raf);
-  RS = { R: G.race, spd: 2, t0: performance.now(), prev: {}, raf: 0, ask: [], int: false };
+  RS = { R: G.race, spd: G.spd || 2, t0: performance.now(), prev: {}, raf: 0, ask: [], int: false };
   G.race.cars.forEach(c => RS.prev[c.id] = c.gap);
   PTH = null; drawLive(); RS.raf = requestAnimationFrame(loop);
 }
@@ -429,15 +463,16 @@ function garageView() {
 // ---------------- drivers / market ----------------
 function driversView() {
   const T = G.teams[G.me]; const open = marketOpen(G); const seats = seatsNext(G, G.me);
-  const list = Object.values(G.drivers).filter(d => mkFilter === 'all' ? true : mkFilter === 'fa' ? !d.team && !d.ser : mkFilter === 'jr' ? !!d.ser : d.team && d.team !== G.me).sort((a, b) => drvRating(b) - drvRating(a));
+  const list = Object.values(G.drivers).filter(d => !d.pros).filter(d => mkFilter === 'all' ? true : mkFilter === 'fa' ? !d.team && !d.ser : mkFilter === 'jr' ? !!d.ser : d.team && d.team !== G.me).sort((a, b) => drvRating(b) - drvRating(a));
   const sel = mkSel && G.drivers[mkSel] ? offerPanel(G.drivers[mkSel]) : '';
   const tcol = d => d.team ? sw(d.team) + esc(G.teams[d.team].name) : d.ser ? `<span class="tag">${d.ser}</span>${esc(G.jr[d.ser].teams[d.jt].n)}` : '<span class="muted">Free</span>';
   return `<h2>Drivers</h2><div class="grid">${T.d.map(id => driverCard(id) + `<div class="opt" style="margin-top:-6px;margin-bottom:6px">${open && !D(id).leaving ? `<button data-a="sel" data-id="${id}">Extend contract</button><button data-a="rel" data-id="${id}">Release</button>` : ''}</div>`).join('')}</div>
+  ${G.me === 'RBR' && G.teams.RB ? `<div class="card" style="margin-top:16px"><h3>Racing Bulls</h3><p class="small muted">Your junior team. You can swap drivers between the two teams at any time - Red Bull always has.</p>${myDrivers(G).map(a => G.teams.RB.d.map(b => `<button class="sm" data-a="rbswap" data-id="${a}" data-k="${b}">Swap ${SN(a)} for ${SN(b)}</button>`).join(' ')).join(' ')}</div>` : ''}
   <div class="card" style="margin:16px 0"><h3>Next season</h3><p>${seats.length ? seats.map(id => DNm(id)).join(' and ') : 'Nobody signed yet'}${seats.length < 2 ? ` · <b style="color:var(--warn)">${2 - seats.length} seat${seats.length === 1 ? '' : 's'} to fill</b>` : ''}</p>
   <p class="small muted">${open ? 'The market is open. Deals made now start next season. Drivers under contract elsewhere need a buyout. F2 drivers jump at an F1 seat.' : `The market opens after round ${SUMR(G) + 1}.`}</p></div>
   ${sel}
   <h3>Driver market</h3><div class="opt" style="margin-bottom:10px">${[['all', 'Everyone'], ['fa', 'Free agents'], ['jr', 'F2 and F3'], ['ct', 'Other F1 teams']].filter(x => !G.legends || x[0] !== 'jr').map(([k, n]) => `<button class="${mkFilter === k ? 'on' : ''}" data-a="mkf" data-k="${k}">${n}</button>`).join('')}</div>
-  <div class="card scroll"><table><tr><th>Driver</th><th>Team</th><th>${G.legends ? 'Era' : 'Age'}</th><th>Rating</th><th>Potential</th><th>Contract</th><th>Asks</th><th></th></tr>${list.map(d => `<tr class="${d.team === G.me ? 'me' : ''}"><td>${esc(d.n)} <span class="small muted">${d.nat}</span>${G.academy.includes(d.id) ? ' <span class="tag g">Academy</span>' : ''}</td><td>${tcol(d)}${d.next ? ` <span class="tag">→ ${esc(tname(G, d.next.team))}</span>` : ''}</td><td>${G.legends ? d.era : d.age}</td><td><b>${drvRating(d)}</b></td><td>${!G.legends && d.age <= 25 ? d.pot : ''}</td><td class="small">${d.team ? d.yrs + ' yr' : ''}</td><td class="small">${M(askSal(d))}</td><td>${d.team !== G.me && open && !d.next ? `<button class="sm" data-a="sel" data-id="${d.id}">Offer</button>` : ''}</td></tr>`).join('')}</table></div>`;
+  <div class="card scroll"><table><tr><th>Driver</th><th>Team</th><th>${G.legends ? 'Era' : 'Age'}</th><th>Rating</th><th>Potential</th><th>Contract</th><th>Asks</th><th></th></tr>${list.map(d => `<tr class="${d.team === G.me ? 'me' : ''}"><td>${DNm(d.id)} <span class="small muted">${d.nat}</span>${G.legends ? '' : acadTag(d.id)}</td><td>${tcol(d)}${d.next ? ` <span class="tag">→ ${esc(tname(G, d.next.team))}</span>` : ''}</td><td>${G.legends ? d.era : d.age}</td><td><b>${drvRating(d)}</b></td><td>${!G.legends && d.age <= 25 ? potTxt(d) : ''}${!eligible(G, d) ? ' <span class="tag" title="Not enough super licence points">no SL</span>' : ''}</td><td class="small">${d.team ? d.yrs + ' yr' : ''}</td><td class="small">${M(askSal(d))}</td><td>${d.team !== G.me && open && !d.next ? `<button class="sm" data-a="sel" data-id="${d.id}">Offer</button>` : ''}</td></tr>`).join('')}</table></div>`;
 }
 function offerPanel(d) {
   const ask = askSal(d); const s = window._os || { sal: ask, yrs: 2 }; if (s.id !== d.id) { s.id = d.id; s.sal = ask; s.yrs = 2; } window._os = s;
@@ -450,16 +485,83 @@ function offerPanel(d) {
 }
 
 // ---------------- F2 and F3 ----------------
+function potTxt(d) { const r = potRange(G, d); return r ? `<span title="Estimate - scout him for the real figure">${r[0]}-${r[1]}</span>` : `<b>${d.pot}</b>`; }
+function acadTag(id) { const a = academyOf(G, id); if (!a) return ''; return a === G.me ? ' <span class="tag g">Your academy</span>' : ` <span class="tag">${esc(famName(G, a))} junior</span>`; }
 function juniorsView() {
   const ser = jrTab; const J = G.jr[ser]; const order = jrOrder(G, ser); const cal = jrCal(ser); const last = J.res[J.res.length - 1];
-  const done = J.res.length; const nextR = cal.find(r => r >= G.round);
+  const done = cal.filter(r => r < G.round).length; const nextR = cal.find(r => r >= G.round);
   const tOrder = Object.keys(J.tpts).sort((a, b) => J.tpts[b] - J.tpts[a]);
-  return `<h2>F2 and F3</h2><p class="muted">The junior ladder runs alongside your season. You can't race here, but you can follow it, back drivers through your academy (up to 4) and sign them for F1. Academy drivers can do your rookie FP1 outings: the rules ask for 4 a season. Grids for ${YEAR0} are projected from the final 2026 standings.</p>
-  <div class="opt" style="margin-bottom:12px">${['F2', 'F3'].map(s => `<button class="${jrTab === s ? 'on' : ''}" data-a="jrtab" data-k="${s}">${s}</button>`).join('')}<span class="small muted" style="margin-left:8px">Round ${done} of ${cal.length}${nextR != null && done < cal.length ? ` · next at ${CAL(G)[nextR].n}` : ''} · academy ${G.academy.length}/4 · rookie FP1 ${G.rookieFP}/4</span></div>
-  <div class="hq"><div class="card scroll"><h3>${ser} drivers' standings</h3><table><tr><th>P</th><th>Driver</th><th>Team</th><th>Age</th><th>Rating</th><th>Pot.</th><th>Wins</th><th>Pts</th><th></th></tr>${order.map((id, i) => { const d = D(id); return `<tr class="${G.academy.includes(id) ? 'me' : ''}"><td>${i + 1}</td><td>${esc(d.n)} <span class="small muted">${d.nat}</span>${d.rookie === G.year ? ' <span class="tag">Rookie</span>' : ''}</td><td class="small">${d.jt ? esc(J.teams[d.jt].n) : '<span class="muted">left</span>'}</td><td>${d.age}</td><td>${drvRating(d)}</td><td><b>${d.pot}</b></td><td>${J.wins[id] || ''}</td><td><b>${J.pts[id] || 0}</b></td><td><button class="sm ${G.academy.includes(id) ? 'on' : ''}" data-a="acad" data-id="${id}">${G.academy.includes(id) ? 'In academy' : 'Academy'}</button></td></tr>`; }).join('')}</table></div>
+  const mine = G.academy.map(id => D(id)).filter(Boolean); const f1 = myDrivers(G).map(id => D(id));
+  const pros = Object.values(G.drivers).filter(d => d.pros).sort((a, b) => (potRange(G, b) ? potRange(G, b)[0] : b.pot) - (potRange(G, a) ? potRange(G, a)[0] : a.pot));
+  const card = d => { const sl = slp(G, d); const ready = sl >= 40 && drvRating(d) >= 78; const rp = (d.rep || []).slice(-4);
+    return `<div class="card"><div class="drv"><div class="num">${drvRating(d)}</div><div><h3 style="margin:0">${DNm(d.id)}</h3><div class="small muted">${d.nat} · ${d.age} · ${d.pros ? esc(d.series) : d.ser ? `${d.ser} · ${esc(G.jr[d.ser].teams[d.jt].n)}` : 'No seat'} · potential ${d.pot}</div></div></div>
+    <div class="attr" style="grid-template-columns:7.5em minmax(0,1fr) 3.5em;margin-top:8px"><span>Super licence</span>${bar(Math.min(100, sl / 40 * 100), sl >= 40 ? '#3ddc84' : '#ffcc00')}<b>${sl >= 99 ? 'Yes' : sl + '/40'}</b></div>
+    <p class="small" style="margin:6px 0">${ready ? '<span class="tag g">F1 ready</span>' : sl >= 40 ? '<span class="tag">Licence, needs more pace</span>' : '<span class="tag">Not ready</span>'} ${d.ser && J ? `${d.ser} P${jrOrder(G, d.ser).indexOf(d.id) + 1} · ${G.jr[d.ser].pts[d.id] || 0} pts` : ''} · FP1 outings ${d.fp1 || 0}</p>
+    ${rp.length ? `<p class="small muted">Recent: ${rp.map(r => `${esc(r.r)} ${r.sp ? 'P' + r.sp : 'DNF'}/${r.fe ? 'P' + r.fe : 'DNF'}`).join(' · ')}</p>` : ''}
+    <div class="ctlrow"><span class="small muted">Focus</span><div class="opt">${[['', 'Balanced'], ['pace', 'Pace'], ['rc', 'Racecraft'], ['tyre', 'Tyres'], ['wet', 'Wet'], ['cons', 'Consistency']].map(([k, n]) => `<button class="sm ${(d.focus || '') === k ? 'on' : ''}" data-a="afocus" data-id="${d.id}" data-k="${k}">${n}</button>`).join('')}</div></div>
+    <div class="ctlrow"><span class="small muted">Mentor</span><div class="opt"><button class="sm ${!(G.mentor || {})[d.id] ? 'on' : ''}" data-a="amentor" data-id="${d.id}" data-k="">None</button>${f1.map(m => `<button class="sm ${(G.mentor || {})[d.id] === m.id ? 'on' : ''}" data-a="amentor" data-id="${d.id}" data-k="${m.id}">${esc(surname(m.n))}</button>`).join('')}</div></div>
+    ${G.phase === 'off' ? `<div class="ctlrow"><span class="small muted">Next year</span><div class="opt">${(d.ser === 'F3' || d.pros ? ['F3', 'F2'] : ['F2']).map(sr => `<select data-a="aseat" data-id="${d.id}" data-k="${sr}"><option value="">Fund ${sr} seat (${sr === 'F2' ? '$1.5M' : '$0.8M'})...</option>${Object.values(G.jr[sr].teams).sort((a, b) => b.s - a.s).map(t => `<option value="${t.id}">${esc(t.n)}</option>`).join('')}</select>`).join('')}</div></div>` : ''}
+    <div class="opt" style="margin-top:8px"><button class="sm" data-a="acad" data-id="${d.id}">Release</button></div></div>`; };
+  return `<h2>Academy</h2><p class="muted">Your young drivers. Give each a development focus and an F1 mentor, follow their reports, buy them better seats in the off-season, and run them in FP1. Nobody races in F1 without 40 super licence points over three seasons (F2 champion 40, F3 champion 30, FP1 outings 1 each).</p>
+  <div class="grid">${mine.map(card).join('') || '<div class="card"><p class="muted">No academy drivers yet. Sign juniors from the F2 and F3 tables below, or prospects from karting and F4.</p></div>'}</div>
+  <p class="small muted">${mine.length}/${ACAD_MAX} places · rookie FP1 outings this season ${G.rookieFP}/4</p>
+  <h3 style="margin-top:20px">Scouting: karting, F4 and regional prospects</h3><p class="small muted">Potential is a scout's estimate until you send someone to watch ($50k). Prospects you sign get first call on an F3 seat when they turn 16.</p>
+  <div class="card scroll"><table><tr><th>Prospect</th><th>Series</th><th>Age</th><th>Rating</th><th>Potential</th><th></th></tr>${pros.map(d => `<tr><td>${DNm(d.id)} <span class="small muted">${d.nat}</span>${acadTag(d.id)}</td><td class="small">${esc(d.series)}</td><td>${d.age}</td><td>${drvRating(d)}</td><td>${potTxt(d)}</td><td class="opt">${potRange(G, d) ? `<button class="sm" data-a="scout" data-id="${d.id}">Scout</button>` : ''}${academyOf(G, d.id) ? '' : `<button class="sm" data-a="acad" data-id="${d.id}">Sign</button>`}</td></tr>`).join('')}</table></div>
+  <div class="opt" style="margin:20px 0 12px">${['F2', 'F3'].map(s => `<button class="${jrTab === s ? 'on' : ''}" data-a="jrtab" data-k="${s}">${s}</button>`).join('')}<span class="small muted" style="margin-left:8px">Round ${done} of ${cal.length}${nextR != null && done < cal.length ? ` · next at ${CAL(G)[nextR].n}` : ''}</span></div>
+  <div class="hq"><div class="card scroll"><h3>${ser} standings</h3><table><tr><th>P</th><th>Driver</th><th>Team</th><th>Age</th><th>Rtg</th><th>Pot.</th><th>SL</th><th>Pts</th><th></th></tr>${order.map((id, i) => { const d = D(id); const sl = slp(G, d); return `<tr class="${G.academy.includes(id) ? 'me' : ''}"><td>${i + 1}</td><td>${DNm(id)}${d.rookie === G.year ? ' <span class="tag">Rookie</span>' : ''}${acadTag(id)}</td><td class="small">${d.jt ? esc(J.teams[d.jt].n) : '<span class="muted">left</span>'}</td><td>${d.age}</td><td>${drvRating(d)}</td><td>${potTxt(d)}</td><td class="small">${sl >= 99 ? '✓' : sl}</td><td><b>${J.pts[id] || 0}</b></td><td>${G.academy.includes(id) ? '' : `<button class="sm" data-a="acad" data-id="${id}">Sign</button>`}${potRange(G, d) ? ` <button class="sm" data-a="scout" data-id="${id}">Scout</button>` : ''}</td></tr>`; }).join('')}</table></div>
   <div>${last ? `<div class="card"><h3>Latest: ${esc(last.n)}</h3><p class="small">Pole: <b>${DNm(last.q[0])}</b></p><div class="hq2"><div><p class="small muted">Sprint (reversed top ${JR_PTS[ser].rev})</p><ol class="small">${last.sp.slice(0, 8).map(id => `<li>${DNm(id)}</li>`).join('')}</ol></div><div><p class="small muted">Feature race</p><ol class="small">${last.fe.slice(0, 8).map(id => `<li>${DNm(id)}</li>`).join('')}</ol></div></div></div>` : `<div class="card"><h3>Season not started</h3><p class="small muted">${ser} opens at ${CAL(G)[cal[0]].n}.</p></div>`}
   <div class="card" style="margin-top:16px"><h3>Teams</h3><table>${tOrder.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(J.teams[t].n)}</td><td class="small">${J.teams[t].d.map(id => esc(surname(D(id).n))).join(', ')}</td><td><b>${J.tpts[t]}</b></td></tr>`).join('')}</table></div>
+  <div class="card" style="margin-top:16px"><h3>Rival academies</h3>${Object.keys(G.acad || {}).map(f => `<p class="small"><b>${esc(famName(G, f))}</b>: ${(G.acad[f] || []).map(id => D(id) ? DNm(id) : '').filter(Boolean).join(', ') || '<span class="muted">none</span>'}</p>`).join('')}</div>
   ${G.jr.hist.length ? `<div class="card" style="margin-top:16px"><h3>Past champions</h3><table>${G.jr.hist.map(h => `<tr><td>${h.y}</td><td>F2: ${esc(h.F2 || '')}</td><td>F3: ${esc(h.F3 || '')}</td></tr>`).join('')}</table></div>` : ''}</div></div>`;
+}
+
+// ---------------- driver profile ----------------
+const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function profile(id) {
+  const d = D(id); if (!d) return;
+  const s = (G.ss || {})[id]; const st = d.st || {}; const pr = potRange(G, d); const sl = slp(G, d);
+  const team = d.team ? `${sw(d.team)}${esc(G.teams[d.team].name)}` : d.ser ? `${d.ser} · ${esc(G.jr[d.ser].teams[d.jt].n)}` : d.pros ? esc(d.series) : 'Free agent';
+  const hist = (d.hist || []).map(h => ({ y: h.y, txt: `<td>${h.y}</td><td>${h.team ? sw(h.team) + esc(tname(G, h.team)) : ''}</td><td>F1</td><td>${h.champ ? '<b>Champion</b>' : 'P' + h.pos}</td><td>${h.pts}</td><td>${h.wins}</td><td>${h.pod}</td><td>${h.poles}</td><td>${h.starts}</td><td>${h.avg ?? ''}</td>` }))
+    .concat((d.jh || []).map(h => ({ y: h.y, txt: `<td>${h.y}</td><td>${esc(h.team)}</td><td>${h.ser}</td><td>${h.pos === 1 ? '<b>Champion</b>' : 'P' + h.pos}</td><td>${h.pts}</td><td>${h.wins}</td><td></td><td></td><td></td><td></td>` }))).sort((a, b) => b.y - a.y);
+  const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="card prof"><button class="sm close" data-a="closem">Close</button>
+  <div class="drv"><div class="num">${drvRating(d)}</div><div><h2 style="margin:0">${esc(d.n)}</h2><div class="small muted">${d.nat} · ${G.legends ? 'peak year ' + d.era : 'age ' + d.age} · ${team}${d.team ? ` · ${d.yrs} yr${d.yrs !== 1 ? 's' : ''} left, ${M(d.sal)}/yr` : ''}</div>${acadTag(id)}${d.note ? `<div class="small muted">${esc(d.note)}</div>` : ''}</div></div>
+  <div class="hq" style="margin-top:12px"><div>${[['Pace', 'pace'], ['Racecraft', 'rc'], ['Tyre care', 'tyre'], ['Wet', 'wet'], ['Consistency', 'cons'], ['Morale', 'mor']].map(([n, k]) => `<div class="attr"><span>${n}</span>${bar(k === 'mor' ? d[k] : (d[k] - 50) * 2)}<b>${Math.round(d[k])}</b></div>`).join('')}
+   <p class="small">Potential: ${pr ? `${pr[0]}-${pr[1]} (estimate)` : `<b>${d.pot}</b>`} · Super licence: ${sl >= 99 ? 'held' : sl + '/40'}</p></div>
+   <div><h3>Career in F1</h3><div class="statgrid">${[['Titles', st.titles || 0], ['Starts', st.starts || 0], ['Wins', st.wins || 0], ['Podiums', st.pod || 0], ['Poles', st.poles || 0], ['Fastest laps', st.fl || 0], ['Points', +(st.pts || 0).toFixed(1)]].map(([n, v]) => `<div><span class="small muted">${n}</span><b>${v}</b></div>`).join('')}</div>
+   ${s && s.starts ? `<h3 style="margin-top:10px">${G.year} so far</h3><p class="small">${s.pts} pts · ${pl(s.wins, 'win')} · ${pl(s.pod, 'podium')} · ${pl(s.poles, 'pole')} · ${pl(s.fl, 'fastest lap')} · ${s.dnf} DNF · best P${s.best} · avg finish ${s.fin ? (s.sum / s.fin).toFixed(1) : '—'} · quali vs team-mate ${s.qw}-${s.ql}${s.spw ? ` · ${s.spw} sprint win${s.spw > 1 ? 's' : ''}` : ''}</p>` : ''}</div></div>
+  ${hist.length ? `<h3 style="margin-top:12px">Season by season</h3><div class="scroll"><table class="small"><tr><th>Year</th><th>Team</th><th>Series</th><th>Pos</th><th>Pts</th><th>Wins</th><th>Pod</th><th>Poles</th><th>Starts</th><th>Avg</th></tr>${hist.map(h => `<tr>${h.txt}</tr>`).join('')}</table></div>` : ''}
+  ${CAREER0[id] && !G.legends ? '<p class="small muted">Career totals include his real record up to the end of 2026.</p>' : ''}
+  <div class="opt" style="margin-top:10px">${!d.team && !d.pros && marketOpen(G) || (d.team && d.team !== G.me && marketOpen(G)) ? `<button class="go sm" data-a="profoffer" data-id="${id}">Make an offer</button>` : ''}${!G.legends && !d.team && !academyOf(G, id) ? `<button class="sm" data-a="acad" data-id="${id}">Sign to academy</button>` : ''}${pr ? `<button class="sm" data-a="scout" data-id="${id}">Scout ($50k)</button>` : ''}</div></div>`;
+  m.addEventListener('click', e => { if (e.target === m) m.remove(); });
+  document.querySelectorAll('.modal').forEach(x => x.remove()); document.body.appendChild(m);
+}
+
+// ---------------- stats ----------------
+function statsView() {
+  const cols = sv === 'season' ? [['n', 'Driver'], ['team', 'Team'], ['pts', 'Pts'], ['wins', 'Wins'], ['pod', 'Pod'], ['poles', 'Poles'], ['fl', 'FL'], ['dnf', 'DNF'], ['best', 'Best'], ['avg', 'Avg'], ['q', 'Quali H2H']]
+    : [['n', 'Driver'], ['team', 'Status'], ['titles', 'Titles'], ['starts', 'Starts'], ['wins', 'Wins'], ['pod', 'Pod'], ['poles', 'Poles'], ['fl', 'FL'], ['pts', 'Points'], ['wr', 'Win %']];
+  let rows;
+  if (sv === 'season') rows = Object.keys(G.ss || {}).filter(id => D(id) && G.ss[id].starts).map(id => { const s = G.ss[id]; return { id, n: D(id).n, team: s.team, pts: s.pts, wins: s.wins, pod: s.pod, poles: s.poles, fl: s.fl, dnf: s.dnf, best: s.best < 99 ? s.best : 99, avg: s.fin ? +(s.sum / s.fin).toFixed(1) : 99, q: s.qw - s.ql, qt: `${s.qw}-${s.ql}` }; });
+  else rows = Object.values(G.drivers).filter(d => d.st && d.st.starts).map(d => ({ id: d.id, n: d.n, team: d.team || (d.ser ? d.ser : ''), ...d.st, wr: d.st.starts ? +(d.st.wins / d.st.starts * 100).toFixed(1) : 0 }))
+    .concat((G.retired || []).map(r => ({ id: null, n: r.n, team: 'Retired ' + r.last, ...r.st, wr: r.st.starts ? +(r.st.wins / r.st.starts * 100).toFixed(1) : 0 })));
+  const asc = ['best', 'avg', 'n'].includes(sSort); rows.sort((a, b) => asc ? (a[sSort] > b[sSort] ? 1 : -1) : (b[sSort] || 0) - (a[sSort] || 0));
+  const cell = (r, k) => k === 'n' ? (r.id ? DNm(r.id) : esc(r.n)) : k === 'team' ? (G.teams[r.team] ? sw(r.team) + esc(G.teams[r.team].name) : esc(r.team || '')) : k === 'q' ? r.qt : (k === 'best' || k === 'avg') && r[k] === 99 ? '' : k === 'pts' ? +(+r[k] || 0).toFixed(1) : (r[k] ?? '');
+  return `<h2>Stats</h2><div class="opt" style="margin-bottom:12px"><button class="${sv === 'season' ? 'on' : ''}" data-a="sv" data-k="season">${G.year} season</button><button class="${sv === 'all' ? 'on' : ''}" data-a="sv" data-k="all">All time</button><button class="${sv === 'chart' ? 'on' : ''}" data-a="sv" data-k="chart">Title race</button></div>
+  ${sv === 'chart' ? chartView() : `<p class="small muted">Click a column to sort. Click a driver for his full record.${sv === 'all' && !G.legends ? ' All-time numbers start from each driver\'s real career up to the end of 2026.' : ''}</p>
+  <div class="card scroll"><table><tr>${cols.map(([k, n]) => `<th><a class="dl" data-a="ssort" data-k="${k}">${n}${sSort === k ? ' ▾' : ''}</a></th>`).join('')}</tr>${rows.map(r => `<tr class="${r.team === G.me ? 'me' : ''}">${cols.map(([k]) => `<td>${cell(r, k)}</td>`).join('')}</tr>`).join('')}</table></div>`}`;
+}
+function chartView() {
+  const P = G.prog || []; if (P.length < 2) return '<p class="muted">The chart fills in after a couple of races.</p>';
+  const line = (key, ids, colOf, nameOf) => {
+    const mx = Math.max(1, ...ids.map(id => P[P.length - 1][key][id] || 0)); const W = 600, H = 240, n = P.length;
+    return `<svg viewBox="0 0 ${W + 150} ${H + 40}" class="chart">${[0, .25, .5, .75, 1].map(f => `<line x1="0" x2="${W}" y1="${H - f * H + 10}" y2="${H - f * H + 10}" stroke="#333"/><text x="${W + 4}" y="${H - f * H + 14}" fill="#888" font-size="11">${Math.round(f * mx)}</text>`).join('')}
+    ${(() => { const seen = {}; const lab = ids.map(id => ({ id, y: H - (P[n - 1][key][id] || 0) / mx * H + 14 })).sort((a, b) => a.y - b.y); for (let i = 1; i < lab.length; i++) lab[i].y = Math.max(lab[i].y, lab[i - 1].y + 15);
+      return ids.map(id => { const c = colOf(id); const dash = seen[c] ? ' stroke-dasharray="6 4"' : ''; seen[c] = 1; const pts = P.map((p, i) => `${(i / (n - 1) * W).toFixed(1)},${(H - (p[key][id] || 0) / mx * H + 10).toFixed(1)}`).join(' ');
+        return `<polyline fill="none" stroke="${c}" stroke-width="2.5"${dash} points="${pts}"/><text x="${W + 40}" y="${lab.find(l => l.id === id).y.toFixed(1)}" fill="${c}" font-size="12" font-weight="700">${esc(nameOf(id))}</text>`; }).join(''); })()}</svg>`;
+  };
+  const tops = Object.keys(P[P.length - 1].d).slice(0, 6); const teams = csOrder(G).slice(0, 6);
+  return `<div class="card"><h3>Drivers</h3>${line('d', tops, id => D(id) ? TC(D(id).team) : '#888', id => D(id) ? surname(D(id).n) : id)}</div>
+  <div class="card" style="margin-top:16px"><h3>Constructors</h3>${line('c', teams, t => TC(t), t => G.teams[t].name)}</div>`;
 }
 
 // ---------------- standings / calendar / news / records / settings ----------------
@@ -474,7 +576,8 @@ function calendarView() {
     return `<tr class="${i === G.round ? 'me' : ''}"><td>${i + 1}</td><td class="small">${DT(G, i)}</td><td>${trackSvg(t, 'tmap xs')}</td><td>${t.n}${t.sp ? ' <span class="tag r">Sprint</span>' : ''}${!G.legends && [8, 11, 16].includes(i) ? ' <span class="tag">Rotating</span>' : ''}${!G.legends && F2_CAL.includes(i) ? ' <span class="tag">F2</span>' : ''}${!G.legends && F3_CAL.includes(i) ? ' <span class="tag">F3</span>' : ''}<div class="small muted">${t.c}</div></td><td class="small">${compoundLabel(t, 'H')}-${compoundLabel(t, 'S')}</td><td>${r ? DNm(r.order[0]) : ''}</td><td>${best}</td></tr>`;
   }).join('')}</table></div>`;
 }
-function newsView() { return `<h2>Paddock news</h2><div class="card feed">${G.news.map(n => `<p><span class="muted small">${n.y} · R${n.r + 1}</span> ${n.k === 'ach' ? '<span class="tag y">Achievement</span>' : n.k === 'mkt' ? '<span class="tag">Market</span>' : n.k === 'dev' ? '<span class="tag g">Factory</span>' : n.k === 'bad' ? '<span class="tag r">Setback</span>' : n.k === 'jr' ? '<span class="tag">Juniors</span>' : ''}${esc(n.s)}</p>`).join('')}</div>`; }
+function newsView() { const F = { all: () => 1, mkt: n => n.k === 'mkt' || n.k === 'staff' || n.k === 'offer', dev: n => ['dev', 'rules', 'pu', 'cal'].includes(n.k), jr: n => n.k === 'jr', bad: n => ['bad', 'ach', 'good'].includes(n.k) };
+  return `<h2>Paddock news</h2><div class="opt" style="margin-bottom:10px">${[['all', 'Everything'], ['mkt', 'Market and staff'], ['dev', 'Factory and rules'], ['jr', 'Juniors'], ['bad', 'Highs and lows']].map(([k, n]) => `<button class="${nf === k ? 'on' : ''}" data-a="nf" data-k="${k}">${n}</button>`).join('')}</div><div class="card feed">${G.news.filter(F[nf]).map(n => `<p><span class="muted small">${n.y} · R${n.r + 1}</span> ${n.k === 'ach' ? '<span class="tag y">Achievement</span>' : n.k === 'mkt' ? '<span class="tag">Market</span>' : n.k === 'dev' ? '<span class="tag g">Factory</span>' : n.k === 'bad' ? '<span class="tag r">Setback</span>' : n.k === 'jr' ? '<span class="tag">Juniors</span>' : ''}${esc(n.s)}</p>`).join('')}</div>`; }
 function recordsView() {
   const s = G.stats;
   return `<h2>Records</h2><div class="grid" style="margin-bottom:16px">${[['Starts', s.starts], ['Wins', s.wins], ['Podiums', s.pod], ['Poles', s.poles], ['One-twos', s.onetwo], ['Points', s.pts], ["Drivers' titles", G.titles.wdc], ["Constructors' titles", G.titles.wcc]].map(([n, v]) => `<div class="card"><div class="muted small">${n}</div><div style="font-size:34px;font-weight:900">${v}</div></div>`).join('')}</div>
@@ -486,7 +589,9 @@ function saveView() {
   <label class="chk"><input type="checkbox" data-a="ap" ${G.autopause ? 'checked' : ''}> Pause on safety cars, rain, radio calls and incidents</label>
   <label class="chk"><input type="checkbox" data-a="bt" ${G.battles === 'ask' ? 'checked' : ''}> Ask me in battles (attack and defence calls with odds)</label></div>
   <div class="card"><h3>Save</h3><p class="muted">The game saves in this browser after every session. To move to another device, copy the save code and paste it there.</p>
-  <button data-a="copysave">Copy save code</button><textarea id="exp" readonly style="margin-top:10px">${esc(btoa(unescape(encodeURIComponent(JSON.stringify(G)))))}</textarea></div>
+  <div class="opt"><button data-a="copysave">Copy save code</button><button data-a="dlsave">Download save file</button><label class="btn">Load save file<input type="file" id="impf" accept=".pitwall,.txt,.json" hidden></label></div>
+  <textarea id="exp" readonly style="margin-top:10px;height:70px" placeholder="Building code..."></textarea><p class="small muted" id="explen"></p>
+  <textarea id="imp" placeholder="Or paste a save code here" style="height:50px"></textarea><button class="sm" data-a="import">Load save code</button></div>
   <div class="card"><h3>New career</h3><p class="muted">This replaces your current save.</p><button data-a="newcareer">Start over</button></div></div>`;
 }
 function offView() {
@@ -519,7 +624,8 @@ const A = {
   dpick: d => { draftPick(G, d.id); save(); render(); },
   newgame: d => { G = newGame(d.k); tab = 'hq'; save(); render(); scrollTo(0, 0); },
   continue: () => { G = migrate(loadSave()); fixLive(); tab = 'hq'; save(); render(); },
-  import: () => { try { const g = JSON.parse(decodeURIComponent(escape(atob($('imp').value.trim())))); if ((g.v || 1) < 2) { toast('That code is from an older version of the game.'); return; } G = migrate(g); tab = 'hq'; save(); render(); } catch (e) { toast('That save code could not be read.'); } },
+  import: () => loadCode($('imp').value.trim()),
+  dlsave: async () => { const c = await saveCode(G); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([c], { type: 'text/plain' })); a.download = `pitwall-${(G.teams[G.me].name || 'save').replace(/[^\w]+/g, '-').toLowerCase()}-${G.year}-r${G.round + 1}.pitwall`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
   startwk: () => { startWeekend(G); render(); scrollTo(0, 0); },
   plan: d => { G.wk.plans[d.id] = d.k; delete G.wk.rookie[d.id]; render(); },
   rookie: d => { if (G.wk.rookie[d.id] === d.k) delete G.wk.rookie[d.id]; else G.wk.rookie[d.id] = d.k; render(); },
@@ -532,7 +638,7 @@ const A = {
   autoset: (d, el) => { G.wk.auto[d.id] = el.checked; },
   battles: () => { G.battles = G.battles === 'ask' ? 'auto' : 'ask'; render(); },
   lights: d => { const W = G.wk; newRace(G, W, d.k); W.step = 'live'; RS = null; render(); scrollTo(0, 0); },
-  spd: d => { if (!RS) return; if (d.k === '9') { RS.ask = []; G.race.cars.forEach(c => { if (c.mine) c.auto = true; }); simRaceFast(G, G.race); RS.spd = 0; drawLive(); dots(1); return; } RS.spd = +d.k; RS.t0 = performance.now(); drawSpd(); },
+  spd: d => { if (!RS) return; if (d.k === '9') { RS.ask = []; G.race.cars.forEach(c => { if (c.mine) c.auto = true; }); simRaceFast(G, G.race); RS.spd = 0; drawLive(); dots(1); return; } RS.spd = +d.k; if (RS.spd) G.spd = RS.spd; RS.t0 = performance.now(); drawSpd(); },
   gapmode: d => { RS.int = d.k === '1'; $('main').querySelectorAll('[data-a=gapmode]').forEach(b => b.classList.toggle('on', b.dataset.k === d.k)); drawLive(); },
   ans: d => { if (d.k !== 'auto') answerBattle(RS.R, d.id, d.k); if (d.k === 'hold') car(d.id).lastAsk = RS.R.lap + 3; RS.ask.shift(); if (!RS.ask.length) { RS.t0 = performance.now(); if (!RS.spd) RS.spd = 2; nextLap(); } drawAsk(); },
   mode: d => { car(d.id).mode = d.k; drawLive(); },
@@ -546,6 +652,17 @@ const A = {
   proj: d => { const e = startProject(G, d.k, d.id, projNext); toast(e || 'Project started.'); save(); render(); },
   pnext: d => { projNext = d.k === '1'; render(); },
   focus: d => { G.focus = +d.k; G.teams[G.me].focus = G.focus; save(); render(); },
+  drv: d => profile(d.id),
+  closem: () => document.querySelectorAll('.modal').forEach(x => x.remove()),
+  profoffer: d => { document.querySelectorAll('.modal').forEach(x => x.remove()); mkSel = d.id; tab = 'drivers'; render(); scrollTo(0, 0); },
+  sv: d => { sv = d.k; sSort = d.k === 'all' ? 'wins' : 'pts'; render(); },
+  ssort: d => { sSort = d.k; render(); },
+  nf: d => { nf = d.k; render(); },
+  scout: d => { const e = scout(G, d.id); toast(e || 'Scouted.'); save(); if (document.querySelector('.modal')) profile(d.id); render(); },
+  afocus: d => { setFocus(G, d.id, d.k); save(); render(); },
+  amentor: d => { setMentor(G, d.id, d.k); save(); render(); },
+  rbswap: d => { swapDrivers(G, d.id, d.k, 'mid'); save(); render(); },
+  simwk: () => { simWeekend(G); RS = null; save(); render(); scrollTo(0, 0); },
   build: d => { const e = startBuild(G, d.k); toast(e || 'Construction started.'); save(); render(); },
   ev: d => { resolveEvent(G, d.id, d.k); save(); render(); },
   pu: d => { const e = signPU(G, d.k, +d.id); toast(e || 'Deal signed.'); save(); render(); },
@@ -568,7 +685,7 @@ const A = {
   offer: () => { const s = window._os; const r = offer(G, mkSel, s.sal, s.yrs); toast(r.msg); if (r.ok) mkSel = null; save(); render(); },
   rel: d => { confirmBox(`Release ${G.drivers[d.id].n}? Remaining salary is partly paid off.`, () => { release(G, d.id); save(); render(); }); },
   jrtab: d => { jrTab = d.k; render(); },
-  acad: d => { const e = toggleAcademy(G, d.id); if (e) toast(e); save(); render(); },
+  acad: d => { const e = toggleAcademy(G, d.id); toast(e || 'Done.'); save(); document.querySelectorAll('.modal').forEach(x => x.remove()); render(); },
   seasonend: () => { seasonEnd(G); tab = 'hq'; save(); render(); scrollTo(0, 0); },
   newseason: () => { newSeason(G); tab = 'hq'; save(); render(); scrollTo(0, 0); },
   newjob: d => { takeNewJob(G, d.k); tab = 'hq'; save(); render(); },
@@ -582,8 +699,9 @@ function confirmBox(msg, yes) {
   m.querySelector('#cy').onclick = () => { m.remove(); yes(); }; m.querySelector('#cn').onclick = () => m.remove();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (b.tagName === 'INPUT') return; A[b.dataset.a] && A[b.dataset.a](b.dataset, b); });
-document.addEventListener('change', e => { const b = e.target.closest('input[data-a]'); if (!b) return; A[b.dataset.a] && A[b.dataset.a](b.dataset, b); });
-document.addEventListener('keydown', e => { if (!RS || !G || !G.race || e.target.tagName === 'TEXTAREA') return; if (e.key === ' ') { e.preventDefault(); RS.spd = RS.spd ? 0 : 2; RS.t0 = performance.now(); drawSpd(); } });
+document.addEventListener('change', e => { if (e.target.id === 'impf' && e.target.files[0]) { e.target.files[0].text().then(loadCode); return; } const sel = e.target.closest('select[data-a=aseat]'); if (sel && sel.value) { const r = fundSeat(G, sel.dataset.id, sel.dataset.k, sel.value); toast(r || 'Seat bought.'); save(); render(); return; } const b = e.target.closest('input[data-a]'); if (!b) return; A[b.dataset.a] && A[b.dataset.a](b.dataset, b); });
+document.addEventListener('keydown', e => { if (!RS || !G || !G.race || e.target.tagName === 'TEXTAREA') return; if (e.key === ' ') { e.preventDefault(); RS.spd = RS.spd ? 0 : (G.spd || 2); RS.t0 = performance.now(); drawSpd(); } if (/^[0-4]$/.test(e.key)) { RS.spd = +e.key; if (RS.spd) G.spd = RS.spd; RS.t0 = performance.now(); drawSpd(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(x => x.remove()); });
 function fixLive() { if (G && G.wk && G.wk.step === 'live') { G.wk.step = G.race && G.race.kind === 'S' ? 'sprep' : 'rprep'; G.race = null; } }
 
 // boot

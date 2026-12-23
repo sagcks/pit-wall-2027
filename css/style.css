@@ -91,3 +91,11 @@ button.sm{min-height:34px;padding:4px 10px;font-size:14px;white-space:nowrap}
 details summary{cursor:pointer;margin-top:8px}
 
 .evcard{border-color:var(--warn);margin-bottom:12px}
+
+/* 0.5 */
+a.dl{color:inherit;cursor:pointer;text-decoration:underline dotted #fff6;text-underline-offset:3px}a.dl:hover{color:var(--tc,#fff);text-decoration-color:currentColor}
+label.btn{display:inline-flex;align-items:center;cursor:pointer;border-radius:6px;min-height:44px;padding:8px 16px;background:var(--bg3);font-weight:700}
+.modal>.prof{max-width:860px;max-height:90vh;overflow:auto;position:relative}.prof .close{position:absolute;right:12px;top:12px;min-height:32px}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}.statgrid div{background:var(--bg3);border-radius:6px;padding:6px 8px;display:flex;flex-direction:column}.statgrid b{font-size:1.3em}
+.chart{width:100%;height:auto}
+.ctlrow{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}.ctlrow>span{min-width:5em}.ctlrow select{max-width:100%}
